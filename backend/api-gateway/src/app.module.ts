@@ -33,8 +33,12 @@ import { AuditLog, AuditLogSchema } from './common/schemas/audit-log.schema';
     ThrottlerModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
-        ttl: configService.get<number>('THROTTLE_TTL', 60),
-        limit: configService.get<number>('THROTTLE_LIMIT', 10),
+        throttlers: [
+          {
+            ttl: Number(configService.get('THROTTLE_TTL', 60)),
+            limit: Number(configService.get('THROTTLE_LIMIT', 10)),
+          },
+        ],
       }),
       inject: [ConfigService],
     }),

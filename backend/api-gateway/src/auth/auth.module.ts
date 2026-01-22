@@ -14,9 +14,10 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET'),
+        secret: configService.getOrThrow<string>('JWT_SECRET'),
         signOptions: {
-          expiresIn: configService.get<string>('JWT_EXPIRATION', '15m'),
+          // jsonwebtoken accepts string like "15m" but types are strict
+          expiresIn: configService.get<string>('JWT_EXPIRATION', '15m') as any,
         },
       }),
       inject: [ConfigService],
