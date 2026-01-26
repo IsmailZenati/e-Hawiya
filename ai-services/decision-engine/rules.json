@@ -1,0 +1,12 @@
+{
+  "rules_version": "v1.0",
+  "weights": {
+    "ocr": 0.3,
+    "face": 0.4,
+    "liveness": 0.3
+  },
+  "thresholds": {
+    "approve": 0.85,
+    "reject": 0.50
+  }
+}
