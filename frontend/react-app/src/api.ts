@@ -1,8 +1,12 @@
 import axios, { AxiosError } from 'axios';
-import { API, JWT_PLACEHOLDER } from './config';
+import { API, getAccessToken } from './config';
 
 const json = { 'Content-Type': 'application/json' };
-const auth = { Authorization: JWT_PLACEHOLDER };
+
+function authHeader() {
+  const token = getAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 // --- Identity Service ---
 export async function createIdentity(body: {
@@ -11,17 +15,23 @@ export async function createIdentity(body: {
   dob: string;
   cinNumber: string;
 }) {
-  const { data } = await axios.post(`${API.identity}/identities`, body, { headers: { ...json, ...auth } });
+  const { data } = await axios.post(`${API.identity}/identities`, body, {
+    headers: { ...json, ...authHeader() },
+  });
   return data;
 }
 
 export async function getIdentity(id: string) {
-  const { data } = await axios.get(`${API.identity}/identities/${id}`, { headers: auth });
+  const { data } = await axios.get(`${API.identity}/identities/${id}`, {
+    headers: authHeader(),
+  });
   return data;
 }
 
 export async function updateIdentityStatus(id: string, body: { status: string; reason?: string; rulesVersion?: string }) {
-  const { data } = await axios.patch(`${API.identity}/identities/${id}/status`, body, { headers: { ...json, ...auth } });
+  const { data } = await axios.patch(`${API.identity}/identities/${id}/status`, body, {
+    headers: { ...json, ...authHeader() },
+  });
   return data;
 }
 
@@ -29,7 +39,9 @@ export async function updateIdentityStatus(id: string, body: { status: string; r
 export async function ocrExtract(file: File) {
   const fd = new FormData();
   fd.append('file', file);
-  const { data } = await axios.post(`${API.ocr}/ocr/extract`, fd, { headers: auth } as Record<string, string>);
+  const { data } = await axios.post(`${API.ocr}/ocr/extract`, fd, {
+    headers: authHeader(),
+  } as Record<string, string>);
   return data;
 }
 
@@ -42,7 +54,9 @@ export async function ocrValidate(body: { firstName: string; lastName: string; d
 export async function faceEmbed(file: File) {
   const fd = new FormData();
   fd.append('file', file);
-  const { data } = await axios.post(`${API.face}/face/embed`, fd, { headers: auth } as Record<string, string>);
+  const { data } = await axios.post(`${API.face}/face/embed`, fd, {
+    headers: authHeader(),
+  } as Record<string, string>);
   return data;
 }
 
@@ -55,7 +69,9 @@ export async function faceCompare(embeddingA: number[], embeddingB: number[]) {
 export async function livenessVerify(file: File) {
   const fd = new FormData();
   fd.append('file', file);
-  const { data } = await axios.post(`${API.liveness}/liveness/verify`, fd, { headers: auth } as Record<string, string>);
+  const { data } = await axios.post(`${API.liveness}/liveness/verify`, fd, {
+    headers: authHeader(),
+  } as Record<string, string>);
   return data;
 }
 
@@ -68,6 +84,14 @@ export async function decisionEvaluate(body: {
 }) {
   const { data } = await axios.post(`${API.decision}/evaluate`, body, { headers: { ...json } });
   return data;
+}
+
+// --- Auth (API Gateway) ---
+export async function login(body: { email: string; password: string }) {
+  const { data } = await axios.post(`${API.auth}/auth/login`, body, {
+    headers: { ...json },
+  });
+  return data as { accessToken: string; refreshToken: string };
 }
 
 // --- Helpers ---

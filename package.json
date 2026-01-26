@@ -5,7 +5,7 @@
   "private": true,
   "workspaces": [],
   "scripts": {
-    "dev:services": "concurrently -n identity,ocr,face,liveness,decision -c blue,green,yellow,magenta,cyan \"cd backend/identity-service && npm run start:dev\" \"cd ai-services/ocr-service && python -m uvicorn main:app --reload --port 8003\" \"cd ai-services/face-service && python -m uvicorn main:app --reload --port 8004\" \"cd ai-services/liveness-service && python -m uvicorn main:app --reload --port 8005\" \"cd ai-services/decision-engine && python -m uvicorn main:app --reload --port 8000\""
+    "dev:services": "concurrently -n gateway,identity,ocr,face,liveness,decision -c white,blue,green,yellow,magenta,cyan \"cd backend/api-gateway && npm run start:dev\" \"cd backend/identity-service && npm run start:dev\" \"cd ai-services/ocr-service && python -m uvicorn main:app --reload --port 8003\" \"cd ai-services/face-service && python -m uvicorn main:app --reload --port 8004\" \"cd ai-services/liveness-service && python -m uvicorn main:app --reload --port 8005\" \"cd ai-services/decision-engine && python -m uvicorn main:app --reload --port 8000\""
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

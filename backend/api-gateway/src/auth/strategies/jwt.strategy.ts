@@ -1,7 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
+import { UserRole } from '../../users/schemas/user.schema';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -14,8 +15,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    // TODO: Validate user still exists and is active
-    // TODO: Return user object
-    return { userId: payload.sub, email: payload.email };
+    // Token has already been verified by Passport + JWT secret/expiry.
+    // We trust the payload and expose a minimal user object on the request.
+    return {
+      userId: payload.sub,
+      email: payload.email,
+      roles: (payload.roles ?? []) as UserRole[],
+    };
   }
 }

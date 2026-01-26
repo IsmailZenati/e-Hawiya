@@ -1,19 +1,44 @@
-import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import { Request } from 'express';
 
-/**
- * JWT Auth Guard - Placeholder
- * 
- * TODO: Implement proper JWT authentication
- * This is a skeleton guard for Sprint 2
- * In production, integrate with the API Gateway's JWT validation
- * For now, this guard allows all requests (no authentication)
- */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    // TODO: Extract and validate JWT token from request headers
-    // TODO: Verify token signature and expiration
-    // TODO: Attach user info to request object
-    return true; // Placeholder - allows all requests
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<Request>();
+    const authHeader = request.headers.authorization || request.headers.Authorization;
+
+    if (!authHeader || typeof authHeader !== 'string') {
+      throw new UnauthorizedException('Missing Authorization header');
+    }
+
+    const [scheme, token] = authHeader.split(' ');
+    if (scheme !== 'Bearer' || !token) {
+      throw new UnauthorizedException('Invalid Authorization header format');
+    }
+
+    try {
+      const payload = await this.jwtService.verifyAsync(token, {
+        secret: this.configService.getOrThrow<string>('JWT_SECRET'),
+      });
+
+      // Attach decoded payload (sub, email, roles, etc.) to request
+      (request as any).user = payload;
+      return true;
+    } catch {
+      throw new UnauthorizedException('Invalid or expired token');
+    }
   }
 }
+
