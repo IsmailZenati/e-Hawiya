@@ -11,6 +11,7 @@ import uuid
 from typing import Any, Dict
 
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 
 # -----------------------------------------------------------------------------
 # Config
@@ -56,6 +57,15 @@ app = FastAPI(
     title="Liveness Service",
     description="Liveness detection for identity verification (FaceTec 3D–ready)",
     version="1.0.0",
+)
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # In production, replace with specific origins
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
