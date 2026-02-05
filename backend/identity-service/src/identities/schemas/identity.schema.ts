@@ -34,12 +34,24 @@ export class Identity {
   @Prop({ required: true, unique: true })
   cinNumber: string;
 
+  @Prop({ required: true, lowercase: true, index: true })
+  email: string;
+
+  @Prop({ required: true })
+  phone: string;
+
+  @Prop({ required: true })
+  mobileOperator: string;
+
   @Prop({
     type: String,
     enum: IdentityStatus,
     default: IdentityStatus.PENDING,
   })
   status: IdentityStatus;
+
+  @Prop({ type: String, index: true })
+  userId?: string; // Linked user account ID (set after account creation)
 
   @Prop({
     type: [

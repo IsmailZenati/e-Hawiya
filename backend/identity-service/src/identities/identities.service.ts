@@ -55,6 +55,22 @@ export class IdentitiesService {
     return identity;
   }
 
+  async findByEmailAndStatus(
+    email: string,
+    status: IdentityStatus,
+  ): Promise<IdentityDocument | null> {
+    return this.identityModel.findOne({ email: email.toLowerCase(), status }).exec();
+  }
+
+  async linkToUser(identityId: string, userId: string): Promise<IdentityDocument> {
+    const identity = await this.identityModel.findById(identityId).exec();
+    if (!identity) {
+      throw new NotFoundException(`Identity with ID ${identityId} not found`);
+    }
+    identity.userId = userId;
+    return identity.save();
+  }
+
   async updateStatus(
     id: string,
     updateStatusDto: UpdateStatusDto,

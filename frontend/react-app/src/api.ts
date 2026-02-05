@@ -14,9 +14,12 @@ export async function createIdentity(body: {
   lastName: string;
   dob: string;
   cinNumber: string;
+  email: string;
+  phone: string;
+  mobileOperator: string;
 }) {
   const { data } = await axios.post(`${API.identity}/identities`, body, {
-    headers: { ...json, ...authHeader() },
+    headers: { ...json },
   });
   return data;
 }
@@ -87,6 +90,32 @@ export async function decisionEvaluate(body: {
 }
 
 // --- Auth (API Gateway) ---
+export async function register(body: { email: string; password: string; googleToken?: string }) {
+  const { data } = await axios.post(`${API.auth}/auth/register`, body, {
+    headers: { ...json },
+  });
+  return data as { accessToken: string; refreshToken: string };
+}
+
+// --- OTP (API Gateway) ---
+export async function sendOtp(phone: string) {
+  const { data } = await axios.post(
+    `${API.auth}/otp/send`,
+    { phone },
+    { headers: { ...json } },
+  );
+  return data as { success: boolean; message: string };
+}
+
+export async function verifyOtp(phone: string, code: string) {
+  const { data } = await axios.post(
+    `${API.auth}/otp/verify`,
+    { phone, code },
+    { headers: { ...json } },
+  );
+  return data as { success: boolean; message: string };
+}
+
 export async function login(body: { email: string; password: string }) {
   const { data } = await axios.post(`${API.auth}/auth/login`, body, {
     headers: { ...json },
@@ -94,12 +123,58 @@ export async function login(body: { email: string; password: string }) {
   return data as { accessToken: string; refreshToken: string };
 }
 
+// --- Users (API Gateway - Admin only) ---
+export async function getUsers() {
+  const { data } = await axios.get(`${API.auth}/users`, {
+    headers: authHeader(),
+  });
+  return data;
+}
+
+export async function getUser(id: string) {
+  const { data } = await axios.get(`${API.auth}/users/${id}`, {
+    headers: authHeader(),
+  });
+  return data;
+}
+
+export async function updateUserRoles(id: string, roles: string[]) {
+  const { data } = await axios.patch(
+    `${API.auth}/users/${id}/roles`,
+    { roles },
+    {
+      headers: { ...json, ...authHeader() },
+    },
+  );
+  return data;
+}
+
+export async function updateUserStatus(id: string, isActive: boolean) {
+  const { data } = await axios.patch(
+    `${API.auth}/users/${id}/status`,
+    { isActive },
+    {
+      headers: { ...json, ...authHeader() },
+    },
+  );
+  return data;
+}
+
 // --- Helpers ---
 export function getErrorMessage(err: unknown): string {
-  if (err instanceof AxiosError && err.response?.data) {
-    const d = err.response.data as { detail?: string | { msg?: string }[] };
-    if (typeof d.detail === 'string') return d.detail;
-    if (Array.isArray(d.detail) && d.detail[0]?.msg) return d.detail[0].msg;
+  if (err instanceof AxiosError) {
+    // Network error (backend not running)
+    if (!err.response) {
+      return 'Network error: Make sure the API Gateway is running on http://localhost:3000';
+    }
+    // Backend returned an error
+    if (err.response.data) {
+      const d = err.response.data as { detail?: string | { msg?: string }[]; message?: string };
+      if (typeof d.detail === 'string') return d.detail;
+      if (typeof d.message === 'string') return d.message;
+      if (Array.isArray(d.detail) && d.detail[0]?.msg) return d.detail[0].msg;
+    }
+    return `Server error: ${err.response.status} ${err.response.statusText}`;
   }
   return err instanceof Error ? err.message : 'Request failed';
 }

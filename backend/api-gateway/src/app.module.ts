@@ -7,6 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { OtpModule } from './otp/otp.module';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { AuditLog, AuditLogSchema } from './common/schemas/audit-log.schema';
 
@@ -45,6 +46,7 @@ import { AuditLog, AuditLogSchema } from './common/schemas/audit-log.schema';
     // Feature Modules
     AuthModule,
     UsersModule,
+    OtpModule,
   ],
   controllers: [AppController],
   providers: [
