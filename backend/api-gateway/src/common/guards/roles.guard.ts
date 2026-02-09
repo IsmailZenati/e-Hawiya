@@ -1,4 +1,4 @@
-import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { UserRole } from '../../users/schemas/user.schema';
 import { ROLES_KEY } from '../decorators/roles.decorator';
@@ -13,18 +13,24 @@ export class RolesGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
-    if (!requiredRoles) {
+    if (!requiredRoles || requiredRoles.length === 0) {
       return true;
     }
 
     const { user } = context.switchToHttp().getRequest();
     
-    // TODO: Implement role checking logic
-    // Check if user has at least one of the required roles
-    if (!user || !user.roles) {
-      return false;
+    if (!user || !user.roles || !Array.isArray(user.roles)) {
+      throw new ForbiddenException('Access denied. Invalid or missing user roles.');
     }
 
-    return requiredRoles.some((role) => user.roles?.includes(role));
+    const hasRequiredRole = requiredRoles.some((role) => user.roles.includes(role));
+    
+    if (!hasRequiredRole) {
+      throw new ForbiddenException(
+        `Access denied. Required roles: ${requiredRoles.join(', ')}. Your roles: ${user.roles.join(', ')}.`
+      );
+    }
+
+    return true;
   }
 }
