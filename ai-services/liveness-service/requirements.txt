@@ -2,5 +2,7 @@ fastapi>=0.115.0
 uvicorn[standard]>=0.32.0
 python-multipart>=0.0.9
 
-# TODO: when integrating FaceTec 3D, add SDK per vendor; e.g.:
-# facetec-sdk  # or specific package name from FaceTec
+# Anti-spoofing: deepface for real AI; opencv for stub "no face in frame" check
+deepface>=0.0.90
+opencv-python-headless>=4.5.0
+numpy>=1.22.0

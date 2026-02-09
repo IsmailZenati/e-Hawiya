@@ -62,6 +62,10 @@ export class IdentitiesService {
     return this.identityModel.findOne({ email: email.toLowerCase(), status }).exec();
   }
 
+  async findByCinNumber(cinNumber: string): Promise<IdentityDocument | null> {
+    return this.identityModel.findOne({ cinNumber }).exec();
+  }
+
   async linkToUser(identityId: string, userId: string): Promise<IdentityDocument> {
     const identity = await this.identityModel.findById(identityId).exec();
     if (!identity) {
@@ -115,5 +119,37 @@ export class IdentitiesService {
     });
 
     return updatedIdentity;
+  }
+
+  async updateLastStep(id: string, lastStep: number): Promise<IdentityDocument> {
+    const identity = await this.identityModel.findById(id).exec();
+    if (!identity) {
+      throw new NotFoundException(`Identity with ID ${id} not found`);
+    }
+    identity.lastStep = Math.min(6, Math.max(0, lastStep));
+    return identity.save();
+  }
+
+  async updateOcrData(id: string, data: { firstName?: string; lastName?: string }): Promise<IdentityDocument> {
+    const identity = await this.identityModel.findById(id).exec();
+    if (!identity) {
+      throw new NotFoundException(`Identity with ID ${id} not found`);
+    }
+    if (data.firstName !== undefined) identity.firstName = data.firstName;
+    if (data.lastName !== undefined) identity.lastName = data.lastName;
+    return identity.save();
+  }
+
+  async deleteById(id: string): Promise<void> {
+    const result = await this.identityModel.findByIdAndDelete(id).exec();
+    if (!result) {
+      throw new NotFoundException(`Identity with ID ${id} not found`);
+    }
+    await this.auditLogService.log({
+      action: 'IDENTITY_DELETED',
+      actorId: null,
+      path: `/identities/${id}`,
+      details: { identityId: id },
+    });
   }
 }

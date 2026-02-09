@@ -7,7 +7,8 @@
 }
 
 body {
-  @apply bg-surface text-slate-100 antialiased;
+  /* Light theme by default */
+  @apply bg-slate-50 text-slate-900 antialiased;
 }
 
 #root {

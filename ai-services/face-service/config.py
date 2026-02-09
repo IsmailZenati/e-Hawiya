@@ -7,7 +7,9 @@ import os
 
 # --- Model ---
 MODEL_NAME = "arcface"
-MODEL_VERSION = "stub"
+# Version string is just a label for the backing implementation.
+# With InsightFace + buffalo_l ONNX models loaded, this is a real ArcFace pipeline.
+MODEL_VERSION = "insightface-buffalo_l"
 EMBEDDING_DIM = 512
 
 # --- Similarity ---

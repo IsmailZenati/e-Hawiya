@@ -8,6 +8,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { OtpModule } from './otp/otp.module';
+import { AiProxyModule } from './proxy/ai-proxy.module';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { AuditLog, AuditLogSchema } from './common/schemas/audit-log.schema';
 
@@ -47,6 +48,7 @@ import { AuditLog, AuditLogSchema } from './common/schemas/audit-log.schema';
     AuthModule,
     UsersModule,
     OtpModule,
+    AiProxyModule,
   ],
   controllers: [AppController],
   providers: [

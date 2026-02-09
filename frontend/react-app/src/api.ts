@@ -10,13 +10,12 @@ function authHeader() {
 
 // --- Identity Service ---
 export async function createIdentity(body: {
-  firstName: string;
-  lastName: string;
+  firstName?: string;
+  lastName?: string;
   dob: string;
   cinNumber: string;
   email: string;
-  phone: string;
-  mobileOperator: string;
+  phone?: string;
 }) {
   const { data } = await axios.post(`${API.identity}/identities`, body, {
     headers: { ...json },
@@ -24,9 +23,21 @@ export async function createIdentity(body: {
   return data;
 }
 
+export async function cinRegistryCheck(cinNumber: string) {
+  const { data } = await axios.get(`${API.identity}/cin-registry/${cinNumber}`, { headers: { ...json } });
+  return data as { exists: boolean; passed: boolean };
+}
+
 export async function getIdentity(id: string) {
   const { data } = await axios.get(`${API.identity}/identities/${id}`, {
     headers: authHeader(),
+  });
+  return data;
+}
+
+export async function findIdentityByCin(cinNumber: string) {
+  const { data } = await axios.get(`${API.identity}/identities/by-cin/${cinNumber}`, {
+    headers: { ...json },
   });
   return data;
 }
@@ -38,13 +49,23 @@ export async function updateIdentityStatus(id: string, body: { status: string; r
   return data;
 }
 
+export async function deleteIdentity(id: string) {
+  await axios.delete(`${API.identity}/identities/${id}`, { headers: { ...json } });
+}
+
+export async function updateIdentityProgress(id: string, lastStep: number) {
+  await axios.patch(`${API.identity}/identities/${id}/progress`, { lastStep }, { headers: { ...json } });
+}
+
+export async function updateIdentityOcr(id: string, data: { firstName?: string; lastName?: string }) {
+  await axios.patch(`${API.identity}/identities/${id}/ocr`, data, { headers: { ...json } });
+}
+
 // --- OCR Service ---
 export async function ocrExtract(file: File) {
   const fd = new FormData();
   fd.append('file', file);
-  const { data } = await axios.post(`${API.ocr}/ocr/extract`, fd, {
-    headers: authHeader(),
-  } as Record<string, string>);
+  const { data } = await axios.post(`${API.ocr}/ocr/extract`, fd);
   return data;
 }
 
@@ -55,12 +76,26 @@ export async function ocrValidate(body: { firstName: string; lastName: string; d
 
 // --- Face Service ---
 export async function faceEmbed(file: File) {
+  const url = `${API.face}/face/embed`;
+  console.log('[Face] faceEmbed() entered', { url, fileName: file?.name, fileSize: file?.size, fileType: file?.type });
+  if (!file || !(file instanceof File)) {
+    console.error('[Face] faceEmbed: invalid file', file);
+    throw new Error('Invalid file for face embed');
+  }
   const fd = new FormData();
   fd.append('file', file);
-  const { data } = await axios.post(`${API.face}/face/embed`, fd, {
-    headers: authHeader(),
-  } as Record<string, string>);
-  return data;
+  try {
+    console.log('[Face] axios.post starting to', url);
+    const { data } = await axios.post(url, fd, { timeout: 20000 });
+    console.log('[Face] Success:', (data as { face_detected?: boolean }).face_detected, 'embedding_len:', (data as { embedding?: unknown[] })?.embedding?.length);
+    return data;
+  } catch (e) {
+    const err = e as AxiosError<{ message?: string; detail?: string }>;
+    const msg = err.response?.data?.message ?? err.response?.data?.detail ?? err.message;
+    const status = err.response?.status;
+    console.error('[Face] axios.post failed', { status, msg, err });
+    throw e;
+  }
 }
 
 export async function faceCompare(embeddingA: number[], embeddingB: number[]) {
@@ -70,12 +105,24 @@ export async function faceCompare(embeddingA: number[], embeddingB: number[]) {
 
 // --- Liveness Service ---
 export async function livenessVerify(file: File) {
+  const url = `${API.liveness}/liveness/verify`;
+  console.log('[Liveness] Sending request to', url, 'file:', file?.name, 'size:', file?.size);
   const fd = new FormData();
   fd.append('file', file);
-  const { data } = await axios.post(`${API.liveness}/liveness/verify`, fd, {
-    headers: authHeader(),
-  } as Record<string, string>);
-  return data;
+  try {
+    const { data } = await axios.post(url, fd, {
+      headers: authHeader(),
+      timeout: 30000,
+    });
+    console.log('[Liveness] Success:', (data as { is_live?: boolean }).is_live, 'score:', (data as { liveness_score?: number }).liveness_score);
+    return data;
+  } catch (e) {
+    const err = e as AxiosError<{ message?: string; detail?: string }>;
+    const msg = err.response?.data?.message ?? err.response?.data?.detail ?? err.message;
+    const status = err.response?.status;
+    console.error('[Liveness] Error:', status, msg, err);
+    throw e;
+  }
 }
 
 // --- Decision Engine ---
@@ -89,7 +136,7 @@ export async function decisionEvaluate(body: {
   return data;
 }
 
-// --- Auth (API Gateway) ---
+// --- Auth / OTP (API Gateway) ---
 export async function register(body: { email: string; password: string; googleToken?: string }) {
   const { data } = await axios.post(`${API.auth}/auth/register`, body, {
     headers: { ...json },
@@ -97,14 +144,34 @@ export async function register(body: { email: string; password: string; googleTo
   return data as { accessToken: string; refreshToken: string };
 }
 
-// --- OTP (API Gateway) ---
+export async function followUpRegister(body: { cinNumber: string; phone: string }) {
+  const { data } = await axios.post(`${API.auth}/auth/followup/register`, body, { headers: { ...json } });
+  return data as { accessToken: string; refreshToken: string; digitalIdentifier: string };
+}
+
+export async function followUpLogin(body: { cinNumber: string; phone: string; code: string }) {
+  const { data } = await axios.post(`${API.auth}/auth/followup/login`, body, { headers: { ...json } });
+  return data as { accessToken: string; refreshToken: string };
+}
+
+export async function issueOfficialPin() {
+  const { data } = await axios.post(`${API.auth}/auth/official/issue-pin`, {}, { headers: authHeader() });
+  return data as { digitalIdentifier: string; pin: string };
+}
+
+export async function officialLogin(body: { digitalIdentifier: string; pin: string }) {
+  const { data } = await axios.post(`${API.auth}/auth/official/login`, body, { headers: { ...json } });
+  return data as { accessToken: string; refreshToken: string };
+}
+
+// OTP is mocked in API Gateway (always 123456)
 export async function sendOtp(phone: string) {
   const { data } = await axios.post(
     `${API.auth}/otp/send`,
     { phone },
     { headers: { ...json } },
   );
-  return data as { success: boolean; message: string };
+  return data as { success: boolean; message: string; expiresIn?: number };
 }
 
 export async function verifyOtp(phone: string, code: string) {
@@ -165,13 +232,33 @@ export function getErrorMessage(err: unknown): string {
   if (err instanceof AxiosError) {
     // Network error (backend not running)
     if (!err.response) {
+      const url = err.config?.url || '';
+      if (url.includes('8003')) {
+        return 'Network error: Make sure the OCR service is running on http://localhost:8003';
+      }
+      if (url.includes('8004')) {
+        return 'Network error: Make sure the Face service is running on http://localhost:8004';
+      }
+      if (url.includes('8005')) {
+        return 'Network error: Make sure the Liveness service is running on http://localhost:8005';
+      }
+      if (url.includes('8000')) {
+        return 'Network error: Make sure the Decision Engine is running on http://localhost:8000';
+      }
+      if (url.includes('3001')) {
+        return 'Network error: Make sure the Identity service is running on http://localhost:3001';
+      }
       return 'Network error: Make sure the API Gateway is running on http://localhost:3000';
     }
     // Backend returned an error
     if (err.response.data) {
-      const d = err.response.data as { detail?: string | { msg?: string }[]; message?: string };
+      const d = err.response.data as {
+        detail?: string | { msg?: string }[];
+        message?: string | string[];
+      };
       if (typeof d.detail === 'string') return d.detail;
       if (typeof d.message === 'string') return d.message;
+      if (Array.isArray(d.message) && d.message[0]) return String(d.message[0]);
       if (Array.isArray(d.detail) && d.detail[0]?.msg) return d.detail[0].msg;
     }
     return `Server error: ${err.response.status} ${err.response.statusText}`;

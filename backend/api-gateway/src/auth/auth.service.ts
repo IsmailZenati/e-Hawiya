@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import * as bcrypt from 'bcrypt';
 import { OAuth2Client } from 'google-auth-library';
 import { UsersService } from '../users/users.service';
+import { OtpService } from '../otp/otp.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { TokenResponseDto } from './dto/token-response.dto';
@@ -20,6 +21,7 @@ export class AuthService {
     private jwtService: JwtService,
     private configService: ConfigService,
     private httpService: HttpService,
+    private otpService: OtpService,
   ) {
     // Initialize Google OAuth client if client ID is configured
     const googleClientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
@@ -28,12 +30,97 @@ export class AuthService {
     }
   }
 
-  /**
-   * Validate that email is a Gmail address
-   */
-  private validateGmailDomain(email: string): boolean {
-    const normalizedEmail = email.toLowerCase().trim();
-    return normalizedEmail.endsWith('@gmail.com');
+  private async generateUniqueDigitalIdentifier(): Promise<string> {
+    // 10-digit numeric string
+    for (let i = 0; i < 20; i++) {
+      const candidate = Math.floor(1_000_000_000 + Math.random() * 9_000_000_000).toString();
+      const existing = await this.usersService.findByDigitalIdentifier(candidate);
+      if (!existing) return candidate;
+    }
+    // fallback: timestamp-based
+    return (Date.now() % 10_000_000_000).toString().padStart(10, '0');
+  }
+
+  async followUpRegister(cinNumber: string, phone: string): Promise<TokenResponseDto & { digitalIdentifier: string }> {
+    const cin = cinNumber.trim();
+    const ph = phone.trim();
+    const existing = await this.usersService.findByCinNumber(cin);
+    if (existing) {
+      // If user exists, ensure it has a digitalIdentifier
+      const digitalIdentifier = existing.digitalIdentifier ?? (await this.generateUniqueDigitalIdentifier());
+      if (!existing.digitalIdentifier) {
+        (existing as any).digitalIdentifier = digitalIdentifier;
+        await existing.save();
+      }
+      const tokens = await this.generateTokens(existing.id, existing.email, existing.roles);
+      return { ...tokens, digitalIdentifier };
+    }
+
+    const digitalIdentifier = await this.generateUniqueDigitalIdentifier();
+    // Create a placeholder email to satisfy existing schema; not used for login
+    const email = `${cin}@mobileid.local`;
+    const passwordHash = await bcrypt.hash(
+      Math.random().toString(36).slice(2) + Date.now().toString(),
+      this.configService.get<number>('BCRYPT_ROUNDS', 10),
+    );
+    const user = await this.usersService.createMobileUser({ cinNumber: cin, phone: ph, email, passwordHash });
+    (user as any).digitalIdentifier = digitalIdentifier;
+    await user.save();
+    const tokens = await this.generateTokens(user.id, user.email, user.roles);
+    return { ...tokens, digitalIdentifier };
+  }
+
+  async followUpLogin(cinNumber: string, phone: string, code: string): Promise<TokenResponseDto> {
+    const cin = cinNumber.trim();
+    const ph = phone.trim();
+    const otp = await this.otpService.verifyOtp(ph, code);
+    if (!otp.success) {
+      throw new UnauthorizedException(otp.message);
+    }
+    const user = await this.usersService.findByCinNumber(cin);
+    if (!user) {
+      throw new UnauthorizedException('No request account found for this CIN. Start verification first.');
+    }
+    if (user.phone && user.phone !== ph) {
+      throw new UnauthorizedException('Phone number does not match this CIN request.');
+    }
+    const tokens = await this.generateTokens(user.id, user.email, user.roles);
+    return tokens;
+  }
+
+  async officialLogin(digitalIdentifier: string, pin: string): Promise<TokenResponseDto> {
+    const di = digitalIdentifier.trim();
+    const user = await this.usersService.findByDigitalIdentifier(di);
+    if (!user || !(user as any).pinHash) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    const ok = await bcrypt.compare(pin, (user as any).pinHash);
+    if (!ok) throw new UnauthorizedException('Invalid credentials');
+    return this.generateTokens(user.id, user.email, user.roles);
+  }
+
+  async issueOfficialPin(userId: string): Promise<{ digitalIdentifier: string; pin: string }> {
+    const user = await this.usersService.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+    const digitalIdentifier = (user as any).digitalIdentifier as string | undefined;
+    if (!digitalIdentifier) {
+      throw new BadRequestException('Digital identifier not assigned yet');
+    }
+    if ((user as any).pinHash) {
+      throw new ConflictException('PIN already issued');
+    }
+
+    const pin = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digits
+    const pinHash = await bcrypt.hash(
+      pin,
+      Number(this.configService.get('BCRYPT_ROUNDS', 10)),
+    );
+    (user as any).pinHash = pinHash;
+    await user.save();
+
+    return { digitalIdentifier, pin };
   }
 
   /**
@@ -68,12 +155,7 @@ export class AuthService {
   }
 
   async register(registerDto: RegisterDto): Promise<TokenResponseDto> {
-    let email = registerDto.email.toLowerCase().trim();
-
-    // Validate Gmail domain
-    if (!this.validateGmailDomain(email)) {
-      throw new BadRequestException('Please use a valid Gmail address');
-    }
+    const email = registerDto.email.toLowerCase().trim();
 
     // Password policy is enforced via DTO validators (MinLength, Matches)
     // Additional server-side validation is redundant but kept for clarity
@@ -93,10 +175,13 @@ export class AuthService {
       }
     }
 
-    // IDENTITY-FIRST REGISTRATION: Check for APPROVED identity
+    // IDENTITY-FIRST REGISTRATION (relaxed):
+    // For your requested flow, account creation is allowed even when the
+    // identity decision is still PENDING. We keep this call as a soft check
+    // and log only; we no longer block registration if there is no approved
+    // identity yet.
     const identityServiceUrl = this.configService.get<string>('IDENTITY_SERVICE_URL', 'http://localhost:3001');
     try {
-      // Query Identity Service for an APPROVED identity with this email
       const response = await firstValueFrom(
         this.httpService.get(`${identityServiceUrl}/identities/by-email`, {
           params: { email, status: 'AUTO_APPROVED' },
@@ -104,26 +189,20 @@ export class AuthService {
       );
 
       if (!response.data?.exists) {
-        // Also check APPROVED_AFTER_REVIEW
-        const reviewResponse = await firstValueFrom(
+        const reviewResponse: any = await firstValueFrom(
           this.httpService.get(`${identityServiceUrl}/identities/by-email`, {
             params: { email, status: 'APPROVED_AFTER_REVIEW' },
-          }).catch(() => ({ data: { exists: false } })),
+          }),
         );
 
         if (!reviewResponse.data?.exists) {
-          throw new BadRequestException(
-            'No approved identity found for this email. Please complete identity verification first.',
+          console.warn(
+            'Registration without approved identity: no AUTO_APPROVED / APPROVED_AFTER_REVIEW record for email',
           );
         }
       }
     } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      // If Identity Service is unavailable, we can't verify identity
-      // In production, this should fail; for dev, we'll allow it with a warning
-      console.warn('Could not verify identity approval. Registration allowed for development.');
+      console.warn('Could not verify identity approval. Registration still allowed.', error);
     }
 
     // Check if email already exists
@@ -146,7 +225,8 @@ export class AuthService {
   }
 
   async login(loginDto: LoginDto): Promise<TokenResponseDto> {
-    const user = await this.usersService.findByEmail(loginDto.email);
+    const email = loginDto.email?.toLowerCase().trim() ?? '';
+    const user = await this.usersService.findByEmail(email);
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }

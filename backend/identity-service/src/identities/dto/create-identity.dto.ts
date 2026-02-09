@@ -1,13 +1,13 @@
-import { IsString, IsNotEmpty, IsDateString, Matches, IsEmail } from 'class-validator';
+import { IsString, IsNotEmpty, IsDateString, Matches, IsEmail, IsOptional } from 'class-validator';
 
 export class CreateIdentityDto {
   @IsString()
-  @IsNotEmpty()
-  firstName: string;
+  @IsOptional()
+  firstName?: string;
 
   @IsString()
-  @IsNotEmpty()
-  lastName: string;
+  @IsOptional()
+  lastName?: string;
 
   @IsDateString()
   @IsNotEmpty()
@@ -23,10 +23,6 @@ export class CreateIdentityDto {
   email: string;
 
   @IsString()
-  @IsNotEmpty()
-  phone: string;
-
-  @IsString()
-  @IsNotEmpty()
-  mobileOperator: string;
+  @IsOptional()
+  phone?: string;
 }

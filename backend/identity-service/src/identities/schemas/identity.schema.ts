@@ -22,11 +22,11 @@ export interface StatusHistoryEntry {
 
 @Schema({ timestamps: true })
 export class Identity {
-  @Prop({ required: true })
-  firstName: string;
+  @Prop()
+  firstName?: string;
 
-  @Prop({ required: true })
-  lastName: string;
+  @Prop()
+  lastName?: string;
 
   @Prop({ required: true })
   dob: Date;
@@ -37,11 +37,19 @@ export class Identity {
   @Prop({ required: true, lowercase: true, index: true })
   email: string;
 
-  @Prop({ required: true })
-  phone: string;
+  @Prop()
+  phone?: string;
 
-  @Prop({ required: true })
-  mobileOperator: string;
+  @Prop()
+  mobileOperator?: string;
+
+  // 10-digit unique identifier for following up on a request
+  @Prop({ type: String, unique: true, sparse: true, index: true })
+  digitalIdentifier?: string;
+
+  // Official PIN hash (set only after final approval)
+  @Prop()
+  pinHash?: string;
 
   @Prop({
     type: String,
@@ -52,6 +60,10 @@ export class Identity {
 
   @Prop({ type: String, index: true })
   userId?: string; // Linked user account ID (set after account creation)
+
+  /** Last verification step reached (0–6) so follow-up login from another device can resume */
+  @Prop({ type: Number, default: 0 })
+  lastStep?: number;
 
   @Prop({
     type: [

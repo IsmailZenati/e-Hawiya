@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -16,6 +17,8 @@ import { Request } from 'express';
 import { IdentitiesService } from './identities.service';
 import { CreateIdentityDto } from './dto/create-identity.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
+import { UpdateProgressDto } from './dto/update-progress.dto';
+import { UpdateOcrDto } from './dto/update-ocr.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -47,6 +50,16 @@ export class IdentitiesController {
     return identity ? { exists: true, identity } : { exists: false };
   }
 
+  @Get('by-cin/:cinNumber')
+  @Public()
+  async findByCin(@Param('cinNumber') cinNumber: string) {
+    if (!cinNumber) {
+      throw new BadRequestException('CIN number is required');
+    }
+    const identity = await this.identitiesService.findByCinNumber(cinNumber);
+    return identity ? { exists: true, identity: { id: identity._id.toString(), ...identity.toObject() } } : { exists: false };
+  }
+
   @Get(':id')
   // Allow all authenticated users to view identities (users can view their own, admins/operators/auditors can view any)
   async findOne(@Param('id') id: string) {
@@ -63,5 +76,26 @@ export class IdentitiesController {
   ) {
     const actorId = (req as any).user?.sub ?? 'system';
     return this.identitiesService.updateStatus(id, updateStatusDto, actorId);
+  }
+
+  @Patch(':id/progress')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async updateProgress(@Param('id') id: string, @Body() body: UpdateProgressDto) {
+    return this.identitiesService.updateLastStep(id, body.lastStep);
+  }
+
+  @Patch(':id/ocr')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async updateOcr(@Param('id') id: string, @Body() body: UpdateOcrDto) {
+    return this.identitiesService.updateOcrData(id, { firstName: body.firstName, lastName: body.lastName });
+  }
+
+  @Delete(':id')
+  @Public()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async delete(@Param('id') id: string) {
+    await this.identitiesService.deleteById(id);
   }
 }

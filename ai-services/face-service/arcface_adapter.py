@@ -1,80 +1,141 @@
 """
 ArcFace adapter: face detection, preprocessing, and embedding extraction.
 
-TODO: Replace stubs with real ArcFace (ONNX or PyTorch). Do NOT download
-or bundle model weights in this repo.
+This module uses the `insightface` FaceAnalysis API (ArcFace under the hood)
+when available. If the model cannot be loaded, it falls back to the deterministic
+stub implementation so the service keeps working in lightweight environments.
 
-Security & privacy (comments only):
-- Never store raw face images; process and discard or pass through memory only.
-- Embeddings should be encrypted at rest (placeholder; implement in storage layer).
+Security & privacy:
+- Never store raw face images on disk; we work directly from bytes in memory.
+- Embeddings should be stored encrypted at rest (handled in a higher layer).
 """
 
 import hashlib
+import os
 import struct
 from typing import List, Tuple
 
+import numpy as np  # type: ignore
+import cv2  # type: ignore
+
+# Optional: insightface requires C++ Build Tools on Windows; service runs in stub mode without it
+try:
+    import insightface  # type: ignore
+except Exception:
+    insightface = None  # type: ignore
+
 from config import EMBEDDING_DIM, MODEL_NAME, MODEL_VERSION
 
-# -----------------------------------------------------------------------------
-# Model loading (TODO)
-# -----------------------------------------------------------------------------
-# Load ArcFace ONNX:
-#   import onnxruntime as ort
-#   session = ort.InferenceSession(ARCFACE_ONNX_PATH, ...)
-#
-# Or PyTorch:
-#   from insightface.app import FaceAnalysis  # or custom ArcFace impl
-#   app = FaceAnalysis(name='buffalo_l', providers=['CUDAExecutionProvider', 'CPUExecutionProvider'])
-#   app.prepare(ctx_id=0, det_size=(640, 640))
-#
-# Set ARCFACE_WEIGHTS_PATH / ARCFACE_ONNX_PATH via config or env; never in repo.
-# -----------------------------------------------------------------------------
-
-_LOADED_MODEL = None  # Placeholder for ort.InferenceSession or similar
+_INSIGHTFACE_APP = None  # lazily initialised FaceAnalysis instance
 
 
-def _load_model():  # noqa: D401
-    """TODO: Load ArcFace ONNX or PyTorch model. Return None for stub."""
-    global _LOADED_MODEL
-    if _LOADED_MODEL is None:
-        # _LOADED_MODEL = ort.InferenceSession(config.ARCFACE_ONNX_PATH, ...)
-        pass
-    return _LOADED_MODEL
-
-
-# -----------------------------------------------------------------------------
-# Preprocessing (TODO)
-# -----------------------------------------------------------------------------
-# 1) Face detection: MTCNN, RetinaFace, or provider-built-in (e.g. insightface).
-# 2) Alignment: 5-point or 106-point, resize to model input (e.g. 112x112).
-# 3) Normalization: mean/std or [0,1] scaling as required by ArcFace.
-# -----------------------------------------------------------------------------
-
-
-def _preprocess(image_bytes: bytes) -> bytes | None:
+def _load_model():
     """
-    Placeholder for: decode image -> detect face -> crop & align -> normalize -> tensor.
+    Lazily load the InsightFace ArcFace model.
 
-    TODO:
-    - Decode image (PIL/cv2) from image_bytes
-    - Run face detector; if no face: return None (caller sets face_detected=False)
-    - Align face (e.g. 5-point), resize to 112x112 (or model input size)
-    - Normalize: e.g. (pix - 127.5) / 128 or model-specific
-    - Return as bytes/tensor for model input; None if no face
+    Uses environment variables for configuration when available:
+    - ARCFACE_MODEL_NAME (default: \"buffalo_l\")
+    - ARCFACE_CTX_ID (default: -1 = CPU)
     """
-    return image_bytes  # Stub: always pass through
+    global _INSIGHTFACE_APP
+    if _INSIGHTFACE_APP is not None:
+        return _INSIGHTFACE_APP
+    if insightface is None:
+        return None
+
+    model_name = os.getenv("ARCFACE_MODEL_NAME", "buffalo_l")
+    ctx_id = int(os.getenv("ARCFACE_CTX_ID", "-1"))  # -1 = CPU
+
+    try:
+        app = insightface.app.FaceAnalysis(name=model_name)
+        # det_size can be tuned; 640x640 is a common default
+        app.prepare(ctx_id=ctx_id, det_size=(640, 640))
+        _INSIGHTFACE_APP = app
+    except Exception:
+        # If model loading fails (missing weights, no GPU, etc.), stay in stub mode.
+        _INSIGHTFACE_APP = None
+
+    return _INSIGHTFACE_APP
 
 
-def _run_arcface(tensor_or_bytes) -> List[float]:
+def _preprocess(image_bytes: bytes):
     """
-    Run ArcFace forward pass.
+    Decode raw image bytes into a BGR image for InsightFace.
 
-    TODO:
-    - Convert preprocessed crop to model input (numpy/tensor)
-    - output = session.run(None, {input_name: model_input})[0]
-    - L2-normalize and return output[0].tolist()
+    Returns:
+        np.ndarray (H,W,3) BGR image, or None if decoding fails.
     """
-    return []
+    nparr = np.frombuffer(image_bytes, np.uint8)
+    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    return img
+
+
+def _opencv_face_detected(image_bytes: bytes) -> bool:
+    """
+    Use OpenCV Haar cascade to detect if at least one face is present.
+    Used when InsightFace is not available so we still report real "face vs no face".
+    Relaxed params (minSize 20, minNeighbors 4) so more angles/lighting are accepted.
+    """
+    img = _preprocess(image_bytes)
+    if img is None:
+        print("[FACE/OpenCV] _preprocess returned None (image decode failed)", flush=True)
+        return False
+    try:
+        haarcascades = getattr(getattr(cv2, "data", None), "haarcascades", None)
+        if not haarcascades:
+            print("[FACE/OpenCV] haarcascades path not found", flush=True)
+            return False
+        cascade_path = haarcascades + "haarcascade_frontalface_default.xml"
+        face_cascade = cv2.CascadeClassifier(cascade_path)
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        # Relaxed: minSize=(20,20), minNeighbors=4, scaleFactor=1.05 for better detection
+        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.05, minNeighbors=4, minSize=(20, 20))
+        found = len(faces) > 0
+        print(f"[FACE/OpenCV] face_detected={found} num_faces={len(faces)} image_shape={gray.shape}", flush=True)
+        return found
+    except Exception as e:
+        print(f"[FACE/OpenCV] exception: {e}", flush=True)
+        return False
+
+
+def _run_arcface(image_bgr) -> Tuple[List[float], bool]:
+    """
+    Run ArcFace forward pass via InsightFace FaceAnalysis.
+
+    Returns:
+        (embedding, face_detected)
+    """
+    app = _load_model()
+    if app is None:
+        return [], False
+
+    faces = app.get(image_bgr)
+    if not faces:
+        return [], False
+
+    # Take the most prominent face
+    emb = faces[0].embedding
+    if emb is None or emb.size == 0:
+        return [], False
+
+    emb = emb.astype("float32")
+    # Ensure L2-normalized embedding
+    norm = float(np.linalg.norm(emb))
+    if norm > 0:
+        emb = emb / norm
+
+    embedding_list = emb.tolist()
+
+    # If the underlying model dim differs, we trim/pad to EMBEDDING_DIM
+    if len(embedding_list) > EMBEDDING_DIM:
+        embedding_list = embedding_list[:EMBEDDING_DIM]
+    elif len(embedding_list) < EMBEDDING_DIM:
+        # Pad with zeros (rare in practice for ArcFace which is 512-dim)
+        embedding_list = embedding_list + [0.0] * (EMBEDDING_DIM - len(embedding_list))
+
+    return embedding_list, True
 
 
 # -----------------------------------------------------------------------------
@@ -118,21 +179,32 @@ def get_embedding(image_bytes: bytes, force_face_detected: bool | None = None) -
     """
     Extract face embedding from image bytes.
 
-    For stub: uses _stub_embed. For production: preprocess -> run ArcFace.
+    For production: preprocess -> run ArcFace via InsightFace.
+    If model unavailable or fails: use OpenCV face detection + deterministic embedding when face found.
     """
-    model = _load_model()
-    if model is not None:
-        # --- Preprocessing ---
-        preprocessed = _preprocess(image_bytes)
-        if preprocessed is None:
+    app = _load_model()
+    if app is not None:
+        try:
+            image_bgr = _preprocess(image_bytes)
+            if image_bgr is None:
+                print("[FACE] ArcFace path: _preprocess returned None", flush=True)
+                return [], False
+            emb, detected = _run_arcface(image_bgr)
+            if detected and emb and len(emb) == EMBEDDING_DIM:
+                print(f"[FACE] ArcFace path: face_detected=True embedding_dim={len(emb)}", flush=True)
+                return emb, True
+            print(f"[FACE] ArcFace path: face_detected={detected} emb_len={len(emb) if emb else 0}", flush=True)
             return [], False
-        # --- ArcFace forward ---
-        emb = _run_arcface(preprocessed)
-        if not emb or len(emb) != EMBEDDING_DIM:
-            return [], False
-        return emb, True
+        except Exception as e:
+            print(f"[FACE] ArcFace path failed, falling back to OpenCV: {e}", flush=True)
 
-    return _stub_embed(image_bytes, force_face_detected)
+    # Fallback: OpenCV face detection + deterministic embedding when face found
+    if _opencv_face_detected(image_bytes):
+        emb, _ = _stub_embed(image_bytes, force_face_detected=True)
+        print(f"[FACE] OpenCV path: face_detected=True embedding_dim={len(emb)}", flush=True)
+        return emb, True
+    print("[FACE] OpenCV path: no face detected", flush=True)
+    return [], False
 
 
 def cosine_similarity(a: List[float], b: List[float]) -> float:
