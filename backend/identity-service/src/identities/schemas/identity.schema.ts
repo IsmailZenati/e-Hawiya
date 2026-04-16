@@ -58,6 +58,35 @@ export class Identity {
   })
   status: IdentityStatus;
 
+  // --- Stored artifacts (paths relative to identity-service process cwd) ---
+  @Prop()
+  cinFrontPath?: string;
+
+  @Prop()
+  cinBackPath?: string;
+
+  @Prop()
+  selfiePath?: string;
+
+  @Prop()
+  livenessVideoPath?: string;
+
+  // --- Stored evaluation signals (staff-visible only in UI) ---
+  @Prop()
+  ocrScore?: number;
+
+  @Prop()
+  faceScore?: number;
+
+  @Prop()
+  livenessScore?: number;
+
+  @Prop()
+  decision?: string;
+
+  @Prop({ type: Object, default: {} })
+  verificationFlags?: Record<string, any>;
+
   @Prop({ type: String, index: true })
   userId?: string; // Linked user account ID (set after account creation)
 

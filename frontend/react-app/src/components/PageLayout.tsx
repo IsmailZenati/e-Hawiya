@@ -10,6 +10,7 @@ type PageLayoutProps = {
 
 export function PageLayout({ title, children }: PageLayoutProps) {
   const { isAuthenticated, user, logout, hasRole } = useAuth();
+  const isStaff = hasRole(['admin', 'operator', 'auditor']);
 
   return (
     <div className="min-h-screen bg-surface text-slate-900 flex flex-col">
@@ -65,6 +66,19 @@ export function PageLayout({ title, children }: PageLayoutProps) {
                 >
                   Results
                 </NavLink>
+                {isStaff && (
+                  <NavLink
+                    to="/staff"
+                    className={({ isActive }) =>
+                      [
+                        'rounded-full px-3 py-1 transition-colors',
+                        isActive ? 'bg-brand text-white' : 'hover:bg-slate-100',
+                      ].join(' ')
+                    }
+                  >
+                    Staff
+                  </NavLink>
+                )}
                 {hasRole('admin') && (
                   <NavLink
                     to="/users"

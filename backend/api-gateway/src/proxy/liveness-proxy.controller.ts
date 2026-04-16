@@ -39,7 +39,7 @@ export class LivenessProxyController {
 
     if (!file?.buffer) {
       this.logger.warn('No file in request');
-      return { is_live: false, liveness_score: 0, task_id: null };
+      return { passed: false, message: 'No video received. Please try again.' };
     }
 
     const form = new FormData();
@@ -53,6 +53,15 @@ export class LivenessProxyController {
         maxContentLength: Infinity,
       }),
     );
-    return response.data;
+    const raw = response.data as { is_live?: boolean; liveness_score?: number; metadata?: unknown; task_id?: unknown };
+    const passed =
+      typeof raw?.is_live === 'boolean' ? raw.is_live : Number(raw?.liveness_score ?? 0) >= 0.5;
+    this.logger.log(
+      `Liveness result (internal): passed=${passed} is_live=${String(raw?.is_live)} score=${String(raw?.liveness_score)}`,
+    );
+    return {
+      passed,
+      message: passed ? 'Liveness check completed.' : 'We couldn’t confirm your identity. Please try again.',
+    };
   }
 }

@@ -35,11 +35,50 @@ export async function getIdentity(id: string) {
   return data;
 }
 
+export async function getIdentityArtifact(
+  identityId: string,
+  kind: 'cin-front' | 'cin-back' | 'selfie' | 'liveness-video',
+) {
+  const url = `${String(API.identity).replace(/\/$/, '')}/identities/${identityId}/artifacts/${kind}`;
+  const { data } = await axios.get(url, {
+    headers: authHeader(),
+    responseType: 'blob',
+  });
+  return data as Blob;
+}
+
 export async function findIdentityByCin(cinNumber: string) {
   const { data } = await axios.get(`${API.identity}/identities/by-cin/${cinNumber}`, {
     headers: { ...json },
   });
   return data;
+}
+
+export async function listIdentities(params?: {
+  status?: string;
+  email?: string;
+  cinNumber?: string;
+  limit?: number;
+  skip?: number;
+}) {
+  const { data } = await axios.get(`${API.identity}/identities`, {
+    headers: authHeader(),
+    params,
+  });
+  return data as any[];
+}
+
+export async function listAuditLogs(params?: {
+  actorId?: string;
+  action?: string;
+  startDate?: string;
+  endDate?: string;
+}) {
+  const { data } = await axios.get(`${API.identity}/audit-logs`, {
+    headers: authHeader(),
+    params,
+  });
+  return data as any[];
 }
 
 export async function updateIdentityStatus(id: string, body: { status: string; reason?: string; rulesVersion?: string }) {
@@ -61,6 +100,44 @@ export async function updateIdentityOcr(id: string, data: { firstName?: string; 
   await axios.patch(`${API.identity}/identities/${id}/ocr`, data, { headers: { ...json } });
 }
 
+export async function uploadIdentityArtifact(
+  identityId: string,
+  kind: 'cin-front' | 'cin-back' | 'selfie' | 'liveness-video',
+  file: File,
+) {
+  const fd = new FormData();
+  fd.append('file', file);
+  const { data } = await axios.post(`${API.identity}/identities/${identityId}/artifacts/${kind}`, fd, {
+    headers: authHeader(),
+  });
+  return data;
+}
+
+export async function faceMatch(identityId: string) {
+  const { data } = await axios.post(
+    `${API.identity}/identities/${identityId}/face-match`,
+    {},
+    { headers: { ...json, ...authHeader() } },
+  );
+  return data as { ok: boolean; matchPercent?: number; passed?: boolean; message?: string; recapture?: 'cin-front' | 'selfie' };
+}
+
+export async function updateIdentityEvaluation(
+  identityId: string,
+  body: {
+    ocrScore?: number;
+    faceScore?: number;
+    livenessScore?: number;
+    decision?: string;
+    verificationFlags?: Record<string, unknown>;
+  },
+) {
+  const { data } = await axios.patch(`${API.identity}/identities/${identityId}/evaluation`, body, {
+    headers: { ...json, ...authHeader() },
+  });
+  return data;
+}
+
 // --- OCR Service ---
 export async function ocrExtract(file: File) {
   const fd = new FormData();
@@ -77,23 +154,15 @@ export async function ocrValidate(body: { firstName: string; lastName: string; d
 // --- Face Service ---
 export async function faceEmbed(file: File) {
   const url = `${API.face}/face/embed`;
-  console.log('[Face] faceEmbed() entered', { url, fileName: file?.name, fileSize: file?.size, fileType: file?.type });
   if (!file || !(file instanceof File)) {
-    console.error('[Face] faceEmbed: invalid file', file);
     throw new Error('Invalid file for face embed');
   }
   const fd = new FormData();
   fd.append('file', file);
   try {
-    console.log('[Face] axios.post starting to', url);
     const { data } = await axios.post(url, fd, { timeout: 20000 });
-    console.log('[Face] Success:', (data as { face_detected?: boolean }).face_detected, 'embedding_len:', (data as { embedding?: unknown[] })?.embedding?.length);
     return data;
   } catch (e) {
-    const err = e as AxiosError<{ message?: string; detail?: string }>;
-    const msg = err.response?.data?.message ?? err.response?.data?.detail ?? err.message;
-    const status = err.response?.status;
-    console.error('[Face] axios.post failed', { status, msg, err });
     throw e;
   }
 }
@@ -106,7 +175,6 @@ export async function faceCompare(embeddingA: number[], embeddingB: number[]) {
 // --- Liveness Service ---
 export async function livenessVerify(file: File) {
   const url = `${API.liveness}/liveness/verify`;
-  console.log('[Liveness] Sending request to', url, 'file:', file?.name, 'size:', file?.size);
   const fd = new FormData();
   fd.append('file', file);
   try {
@@ -114,13 +182,8 @@ export async function livenessVerify(file: File) {
       headers: authHeader(),
       timeout: 30000,
     });
-    console.log('[Liveness] Success:', (data as { is_live?: boolean }).is_live, 'score:', (data as { liveness_score?: number }).liveness_score);
-    return data;
+    return data as { passed: boolean; message?: string };
   } catch (e) {
-    const err = e as AxiosError<{ message?: string; detail?: string }>;
-    const msg = err.response?.data?.message ?? err.response?.data?.detail ?? err.message;
-    const status = err.response?.status;
-    console.error('[Liveness] Error:', status, msg, err);
     throw e;
   }
 }

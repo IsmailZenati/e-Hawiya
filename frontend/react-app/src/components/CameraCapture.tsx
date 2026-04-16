@@ -5,13 +5,29 @@ type CameraCaptureProps = {
   id: string;
   label: string;
   instructions?: string;
+  facingMode?: 'user' | 'environment';
+  liveTitle?: string;
+  previewTitle?: string;
+  showFrame?: boolean;
+  guidanceLines?: string[];
   onCapture: (file: File) => void | Promise<void>;
   onCancel?: () => void;
 };
 
 type ModalState = 'closed' | 'live' | 'preview';
 
-export function CameraCapture({ id, label, instructions, onCapture, onCancel }: CameraCaptureProps) {
+export function CameraCapture({
+  id,
+  label,
+  instructions,
+  facingMode = 'user',
+  liveTitle,
+  previewTitle,
+  showFrame = false,
+  guidanceLines,
+  onCapture,
+  onCancel,
+}: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const capturedFileRef = useRef<File | null>(null);
@@ -60,7 +76,7 @@ export function CameraCapture({ id, label, instructions, onCapture, onCancel }: 
     let cancelled = false;
     navigator.mediaDevices
       .getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       })
       .then((stream) => {
@@ -125,10 +141,10 @@ export function CameraCapture({ id, label, instructions, onCapture, onCancel }: 
       e?.stopPropagation();
       const file = capturedFileRef.current;
       if (!file) {
-        if (typeof window !== 'undefined') console.warn('[CameraCapture] Confirm clicked but no file in ref');
         setModalState('closed');
         return;
       }
+      setConfirming(true);
       // Close modal first so UI updates; then notify parent with the file (keeps ref valid during call)
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
@@ -136,19 +152,15 @@ export function CameraCapture({ id, label, instructions, onCapture, onCancel }: 
       });
       setModalState('closed');
       capturedFileRef.current = null;
-      setConfirming(false);
-      if (typeof window !== 'undefined') {
-        console.log('[CameraCapture] Confirm: file ok, calling onCapture', file.name, file.size, 'typeof onCapture=', typeof onCapture);
-      }
       try {
         const result = onCapture(file);
-        if (typeof window !== 'undefined') {
-          console.log('[CameraCapture] onCapture returned', result instanceof Promise ? '(Promise)' : '');
+        if (result && typeof (result as Promise<unknown>).finally === 'function') {
+          (result as Promise<unknown>).finally(() => setConfirming(false));
+        } else {
+          setConfirming(false);
         }
       } catch (err) {
-        if (typeof window !== 'undefined') {
-          console.error('[CameraCapture] onCapture threw', err);
-        }
+        setConfirming(false);
         throw err;
       }
     },
@@ -164,7 +176,7 @@ export function CameraCapture({ id, label, instructions, onCapture, onCancel }: 
     setModalState('live');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
       streamRef.current = stream;
@@ -211,7 +223,9 @@ export function CameraCapture({ id, label, instructions, onCapture, onCancel }: 
             onClick={(e) => e.stopPropagation()}
           >
             <h3 id={`${id}-modal-title`} className="mb-3 text-sm font-semibold text-slate-900">
-              {modalState === 'live' ? 'Position your face in the frame' : 'Review your photo'}
+              {modalState === 'live'
+                ? (liveTitle ?? (facingMode === 'user' ? 'Position your face in the frame' : 'Position your document in the frame'))
+                : (previewTitle ?? 'Review your photo')}
             </h3>
 
             {modalState === 'live' && (
@@ -224,7 +238,19 @@ export function CameraCapture({ id, label, instructions, onCapture, onCancel }: 
                     muted
                     className="h-full w-full object-cover"
                   />
+                  {showFrame && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <div className="h-[78%] w-[88%] rounded-2xl border-2 border-white/80 shadow-[0_0_0_2000px_rgba(0,0,0,0.2)]" />
+                    </div>
+                  )}
                 </div>
+                {guidanceLines && guidanceLines.length > 0 && (
+                  <ul className="mt-3 list-inside list-disc text-xs text-slate-700">
+                    {guidanceLines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
                 <div className="mt-4 flex flex-wrap gap-2">
                   <PrimaryButton type="button" onClick={capture}>
                     Capture photo

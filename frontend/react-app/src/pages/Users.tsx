@@ -62,9 +62,9 @@ export function Users() {
 
   if (!hasRole('admin')) {
     return (
-      <div className="rounded-2xl border border-slate-800 bg-surface-alt/70 p-6 text-center">
-        <h2 className="mb-2 text-lg font-semibold text-slate-50">Access Denied</h2>
-        <p className="text-sm text-slate-400">Admin role required to manage users.</p>
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-soft">
+        <h2 className="mb-2 text-lg font-semibold text-slate-900">Access Denied</h2>
+        <p className="text-sm text-slate-700">Admin role required to manage users.</p>
       </div>
     );
   }
@@ -74,13 +74,13 @@ export function Users() {
       {toast && (
         <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />
       )}
-      <div className="rounded-2xl border border-slate-800 bg-surface-alt/70 p-5 shadow-soft sm:p-6">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight text-slate-50 sm:text-2xl">
+            <h2 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
               User Management
             </h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-slate-700">
               Manage user accounts, roles, and access permissions.
             </p>
           </div>
@@ -90,32 +90,32 @@ export function Users() {
         </div>
 
         {loading ? (
-          <div className="py-8 text-center text-sm text-slate-400">Loading users...</div>
+          <div className="py-8 text-center text-sm text-slate-700">Loading users...</div>
         ) : users.length === 0 ? (
-          <div className="py-8 text-center text-sm text-slate-400">No users found.</div>
+          <div className="py-8 text-center text-sm text-slate-700">No users found.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-800">
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <tr className="border-b border-slate-200">
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                     Email
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                     Roles
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                     Status
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800">
+              <tbody className="divide-y divide-slate-100">
                 {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-slate-900/40">
-                    <td className="px-4 py-3 text-slate-200">{user.email}</td>
+                  <tr key={user.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 text-slate-900">{user.email}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {user.roles.map((role) => (

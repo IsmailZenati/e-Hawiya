@@ -6,7 +6,7 @@ import {
   ocrExtract,
   ocrValidate,
   faceEmbed,
-  faceCompare,
+  faceMatch,
   livenessVerify,
   decisionEvaluate,
   getErrorMessage,
@@ -18,6 +18,8 @@ import {
   deleteIdentity,
   updateIdentityProgress,
   updateIdentityOcr,
+  uploadIdentityArtifact,
+  updateIdentityEvaluation,
 } from '../api';
 import { Toast } from '../components/Toast';
 import { Stepper } from '../components/Stepper';
@@ -26,7 +28,6 @@ import { PrimaryButton, SecondaryButton } from '../components/Buttons';
 import { FileUpload } from '../components/FileUpload';
 import { CameraCapture } from '../components/CameraCapture';
 import { CameraVideoCapture } from '../components/CameraVideoCapture';
-import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../contexts/AuthContext';
 
 // Google OAuth types (for email prefill only)
@@ -70,10 +71,10 @@ type VerificationState = {
 export function IdentityVerification() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isAuthenticated, login: setAuthToken } = useAuth();
+  const { isAuthenticated, login: setAuthToken, logout } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
   const [alert, setAlert] = useState<Alert | null>(null);
-  const [step, setStep] = useState(0); // 0..6
+  const [step, setStep] = useState(0); // 0..4
 
   // Identity + contact (names are extracted later via OCR; not collected in step 1)
   const [firstName] = useState('');
@@ -127,14 +128,14 @@ export function IdentityVerification() {
   const [faceFile, setFaceFile] = useState<File | null>(null);
   const [faceResult, setFaceResult] = useState<Record<string, unknown> | null>(null);
   const [, setFaceEmbedding] = useState<number[] | null>(null);
-  const [faceCompareResult, setFaceCompareResult] = useState<Record<string, unknown> | null>(null);
   const [faceLastAction, setFaceLastAction] = useState<string>('');
+  const [faceMatchResult, setFaceMatchResult] = useState<{ matchPercent: number; passed: boolean; message?: string } | null>(null);
   // Liveness
   const [livenessFile, setLivenessFile] = useState<File | null>(null);
   const [livenessResult, setLivenessResult] = useState<Record<string, unknown> | null>(null);
 
   // Decision
-  const [decisionResult, setDecisionResult] = useState<Record<string, unknown> | null>(null);
+  const [, setDecisionResult] = useState<Record<string, unknown> | null>(null);
 
   // No password / PIN at this stage (per Mobile ID flow)
 
@@ -142,37 +143,81 @@ export function IdentityVerification() {
 
   // Run face embed when user confirms selfie (called directly from CameraCapture onCapture)
   const runFaceEmbed = useCallback((file: File) => {
-    const log = typeof window !== 'undefined' ? (msg: string, ...args: unknown[]) => console.log('[Face]', msg, ...args) : () => {};
-    log('runFaceEmbed START', file?.name, file?.size);
     const actionTime = new Date().toLocaleTimeString();
     setFaceLastAction(`Sent at ${actionTime}`);
     setFaceFile(file);
     setFaceResult({ pending: true });
+    setFaceMatchResult(null);
     setLoading('faceEmbed');
     setAlert(null);
-    log('runFaceEmbed: calling faceEmbed()');
     faceEmbed(file)
       .then((d) => {
-        log('runFaceEmbed: request OK', (d as { face_detected?: boolean })?.face_detected);
+        const detected = (d as { face_detected?: boolean })?.face_detected === true;
         const data = d as Record<string, unknown>;
         const r = data as { embedding?: number[] };
-        setFaceResult(data);
+        if (!detected) {
+          setFaceResult({ ...data, error: true, message: 'No face detected' });
+          setFaceEmbedding(null);
+          setAlert({
+            type: 'error',
+            msg: 'No face detected. Please make sure your face is clearly visible and retake the photo.',
+          });
+          return;
+        }
+        setFaceResult({ ...data, error: false });
         setFaceEmbedding(r.embedding ?? null);
-        setAlert({ type: 'success', msg: 'Face embedding done.' });
+        setAlert({ type: 'success', msg: 'Selfie captured successfully.' });
+        if (identityId) {
+          uploadIdentityArtifact(identityId, 'selfie', file)
+            .catch(() => {})
+            .finally(() => {
+              // If CIN front exists, run backend face match (keeps technical details server-side)
+              faceMatch(identityId)
+                .then((m) => {
+                  if (!m) return;
+                  if (m.ok === false) {
+                    setAlert({
+                      type: 'error',
+                      msg:
+                        m.recapture === 'cin-front'
+                          ? 'We couldn’t clearly see the face on your CIN. Please recapture the CIN front photo.'
+                          : 'We couldn’t compare your selfie with your CIN photo. Please retake the selfie.',
+                    });
+                    return;
+                  }
+                  const matchPercent = Number(m.matchPercent ?? 0);
+                  const passed = Boolean(m.passed);
+                  setFaceMatchResult({ matchPercent, passed, message: m.message });
+                  if (!passed) {
+                    setAlert({
+                      type: 'error',
+                      msg:
+                        m.recapture === 'cin-front'
+                          ? 'We couldn’t clearly see the face on your CIN. Please recapture the CIN front photo.'
+                          : 'We couldn’t clearly see your face. Please retake the selfie with good lighting.',
+                    });
+                  }
+                })
+                .catch(() => {});
+            });
+        }
       })
       .catch((e) => {
         console.error('[Face] runFaceEmbed: request failed', e);
-        const msg = getErrorMessage(e);
+        getErrorMessage(e);
         setFaceResult({
           face_detected: false,
           embedding_dim: 0,
           error: true,
-          message: msg,
+          message: 'Selfie processing failed',
         });
-        setAlert({ type: 'error', msg });
+        setAlert({
+          type: 'error',
+          msg: 'We couldn’t process your selfie. Please ensure your face is clearly visible and try again.',
+        });
       })
       .finally(() => setLoading(null));
-  }, []);
+  }, [identityId]);
 
   // Persist verification progress (step + identity/contact + step 3 OCR) so follow-up login can resume
   useEffect(() => {
@@ -228,7 +273,7 @@ export function IdentityVerification() {
             setIdentity(res.identity as Record<string, unknown>);
             if (identityObj.createdAt) setMobileIdStartDate(new Date(identityObj.createdAt).toISOString());
             if (identityObj.digitalIdentifier) setDigitalIdentifier(identityObj.digitalIdentifier);
-            const stepToRestore = Math.min(6, Math.max(2, identityObj.lastStep ?? 2));
+            const stepToRestore = Math.min(4, Math.max(2, identityObj.lastStep ?? 2));
             setStep(stepToRestore);
             setCinNumber(stateCin);
             setPhoneConfirmed(true);
@@ -256,7 +301,7 @@ export function IdentityVerification() {
     } catch {
       return;
     }
-    if (state.step < 2 || state.step > 6) return;
+    if (state.step < 2 || state.step > 4) return;
     let cancelled = false;
     setRestoredOnce(true);
     setCinNumber(state.cinNumber ?? '');
@@ -290,9 +335,21 @@ export function IdentityVerification() {
     try {
       const d = await fn();
       onOk?.(d);
-      setAlert({ type: 'success', msg: 'Done.' });
     } catch (e) {
-      setAlert({ type: 'error', msg: getErrorMessage(e) });
+      // Map certain flows to user-friendly, non-technical messages
+      const friendlyErrors: Record<string, string> = {
+        ocrExtract:
+          "We couldn’t read your document clearly. Please make sure it’s well lit and fully visible, then try again.",
+        ocrValidate:
+          "We couldn’t read your document clearly. Please make sure it’s well lit and fully visible, then try again.",
+        liveness:
+          "We couldn’t confirm your identity. Please ensure your face is clearly visible and try again.",
+      };
+      const fallback = getErrorMessage(e);
+      setAlert({
+        type: 'error',
+        msg: friendlyErrors[key] ?? fallback,
+      });
     } finally {
       setLoading(null);
     }
@@ -305,30 +362,49 @@ export function IdentityVerification() {
     let lastOcrValid: Record<string, unknown> | null = null;
     let lastFace: Record<string, unknown> | null = null;
     let lastLiv: Record<string, unknown> | null = null;
-    let lastFaceCompare: Record<string, unknown> | null = null;
     try {
       // Ensure identity exists (create once, reuse later)
       let id = identityId;
       let idRes: Record<string, unknown> | null = null;
       if (!id) {
-        idRes = (await createIdentity({
-          firstName,
-          lastName,
-          dob,
-          cinNumber,
-          email,
-          phone: fullPhone,
-        })) as Record<string, unknown>;
-        id = (idRes._id ?? idRes.id) as string;
-        setIdentityId(id);
-        setIdentity(idRes);
+        // First, try to reuse an existing identity for this CIN to avoid duplicate key errors on cinNumber
+        try {
+          const existingCheck = (await findIdentityByCin(cinNumber)) as {
+            exists?: boolean;
+            identity?: { id?: string; _id?: string; createdAt?: string; digitalIdentifier?: string } & Record<string, unknown>;
+          };
+          if (existingCheck.exists && existingCheck.identity) {
+            const existingId = existingCheck.identity.id ?? existingCheck.identity._id;
+            if (existingId) {
+              id = String(existingId);
+              setIdentityId(id);
+              setIdentity(existingCheck.identity as Record<string, unknown>);
+            }
+          }
+        } catch {
+          // If lookup fails, we fall back to creating a new identity below
+        }
+
+        // If still no id after lookup, create a new identity
+        if (!id) {
+          idRes = (await createIdentity({
+            firstName,
+            lastName,
+            dob,
+            cinNumber,
+            email,
+            phone: fullPhone,
+          })) as Record<string, unknown>;
+          id = (idRes._id ?? idRes.id) as string;
+          setIdentityId(id);
+          setIdentity(idRes);
+        }
       }
 
       let ocr_score = 0.85;
       let face_score = 0.85;
       let liveness_score = 0.85;
-      let docEmbedding: number[] | null = null;
-      let selfieEmbedding: number[] | null = null;
+      let faceMatchPercent: number | null = null;
 
       // Process CIN front (or back if front not available) for OCR (and optional face)
       const cinFileToProcess = cinFileFront || cinFileBack;
@@ -355,48 +431,66 @@ export function IdentityVerification() {
         lastOcrValid = v;
         setOcrValid(v);
 
-        // Optional: extract a reference face embedding from the CIN image for 1:1 comparison
-        try {
-          const docFace = (await faceEmbed(cinFileToProcess)) as Record<string, unknown>;
-          const emb = ((docFace as { embedding?: number[] }).embedding as number[] | undefined) ?? null;
-          if (Array.isArray(emb) && emb.length > 0) {
-            docEmbedding = emb;
-          }
-        } catch {
-          // If face extraction on CIN fails, we simply skip face comparison
+        // Store CIN images for staff review
+        if (id) {
+          const kind = cinFileToProcess === cinFileFront ? 'cin-front' : 'cin-back';
+          uploadIdentityArtifact(id, kind as any, cinFileToProcess).catch(() => {});
         }
       }
-      if (faceFile) {
+      const selfieAlreadyValidated =
+        Boolean(faceResult) &&
+        !(faceResult as { error?: boolean; pending?: boolean }).error &&
+        !(faceResult as { pending?: boolean }).pending;
+
+      if (selfieAlreadyValidated) {
+        lastFace = faceResult;
+        face_score = faceMatchResult
+          ? Math.max(0, Math.min(1, Number(faceMatchResult.matchPercent ?? 0) / 100))
+          : 0.9;
+      } else if (faceFile) {
         const f = (await faceEmbed(faceFile)) as Record<string, unknown>;
         lastFace = f;
         setFaceResult(f);
         const emb = ((f as { embedding?: number[] }).embedding as number[] | undefined) ?? null;
         setFaceEmbedding(emb ?? null);
-        if (Array.isArray(emb) && emb.length > 0) {
-          selfieEmbedding = emb;
-        }
         face_score = (f as { face_detected?: boolean }).face_detected ? 0.9 : 0.3;
       }
-      if (livenessFile) {
-        const l = (await livenessVerify(livenessFile)) as Record<string, unknown>;
+
+      if (livenessResult && typeof (livenessResult as { passed?: boolean }).passed === 'boolean') {
+        lastLiv = livenessResult;
+        liveness_score = (livenessResult as { passed?: boolean }).passed ? 0.9 : 0.3;
+      } else if (livenessFile) {
+        const l = (await livenessVerify(livenessFile)) as { passed?: boolean; message?: string } & Record<string, unknown>;
         lastLiv = l;
         setLivenessResult(l);
-        liveness_score =
-          Number((l as { liveness_score?: number }).liveness_score) ?? 0.85;
+        const passed = Boolean(l.passed);
+        liveness_score = passed ? 0.9 : 0.3;
       }
 
-      // If we have both CIN and selfie embeddings, run a real 1:1 face comparison
-      if (docEmbedding && selfieEmbedding) {
+      // Run backend face match using stored artifacts (CIN front vs selfie)
+      if (faceMatchResult) {
+        faceMatchPercent = faceMatchResult.matchPercent;
+        face_score = Math.max(0, Math.min(1, faceMatchResult.matchPercent / 100));
+      } else if (id) {
         try {
-          const cmp = (await faceCompare(docEmbedding, selfieEmbedding)) as Record<string, unknown>;
-          lastFaceCompare = cmp;
-          setFaceCompareResult(cmp);
-          const score = (cmp as { score?: number }).score;
-          if (typeof score === 'number') {
-            face_score = score;
+          const m = await faceMatch(id);
+          if (m?.ok && typeof m.matchPercent === 'number') {
+            faceMatchPercent = m.matchPercent;
+            face_score = Math.max(0, Math.min(1, m.matchPercent / 100));
+            setFaceMatchResult({ matchPercent: m.matchPercent, passed: Boolean(m.passed), message: m.message });
+          } else if (m && m.ok === false) {
+            // Backend indicates recapture needed
+            setAlert({
+              type: 'error',
+              msg:
+                m.recapture === 'cin-front'
+                  ? 'We couldn’t clearly see the face on your CIN. Please recapture the CIN front photo.'
+                  : 'We couldn’t compare your selfie with your CIN photo. Please retake the selfie.',
+            });
+            return;
           }
         } catch {
-          // If comparison fails, keep the heuristic face_score
+          // If backend match is unavailable, keep heuristic face_score
         }
       }
 
@@ -405,8 +499,70 @@ export function IdentityVerification() {
         face_score,
         liveness_score,
       })) as Record<string, unknown>;
-      setDecisionResult(dec);
       setAlert({ type: 'success', msg: 'Full flow completed.' });
+
+      if (id) {
+        const OCR_THRESHOLD = 0.85;
+        const FACE_THRESHOLD = 0.85;
+        const LIVENESS_THRESHOLD = 0.85;
+        const decisionStr = String((dec as { decision?: unknown }).decision ?? '');
+        const ocrPassed = ocr_score >= OCR_THRESHOLD;
+        const facePassed = face_score >= FACE_THRESHOLD;
+        const livenessPassed = liveness_score >= LIVENESS_THRESHOLD;
+        const ocrFieldsValid = Boolean((lastOcrValid as { valid?: boolean } | null)?.valid);
+
+        const flags = {
+          thresholds: {
+            ocr: OCR_THRESHOLD,
+            face: FACE_THRESHOLD,
+            liveness: LIVENESS_THRESHOLD,
+          },
+          scores: {
+            ocr: ocr_score,
+            face: face_score,
+            liveness: liveness_score,
+          },
+          checks: {
+            ocrScorePassed: ocrPassed,
+            faceScorePassed: facePassed,
+            livenessScorePassed: livenessPassed,
+            ocrFieldsValid,
+          },
+          artifacts: {
+            cinProvided: Boolean(cinFileFront || cinFileBack),
+            cinStored: Boolean(cinFileFront || cinFileBack),
+            selfieProvided: Boolean(faceFile),
+            livenessProvided: Boolean(livenessFile),
+          },
+          faceMatch: {
+            percent: faceMatchPercent,
+          },
+          decision: {
+            engine: decisionStr,
+            path: decisionStr === 'AUTO_APPROVED' ? 'AUTO_APPROVE' : 'MANUAL_REVIEW',
+          },
+          reasons: [
+            !ocrFieldsValid ? 'OCR_FIELDS_INVALID' : null,
+            !ocrPassed ? 'LOW_OCR_SCORE' : null,
+            !facePassed ? 'LOW_FACE_SCORE' : null,
+            !livenessPassed ? 'LOW_LIVENESS_SCORE' : null,
+            !(cinFileFront || cinFileBack) ? 'MISSING_CIN_IMAGE' : null,
+            !faceFile ? 'MISSING_SELFIE' : null,
+            !livenessFile ? 'MISSING_LIVENESS_VIDEO' : null,
+          ].filter(Boolean),
+        };
+
+        updateIdentityEvaluation(id, {
+          ocrScore: ocr_score,
+          faceScore: face_score,
+          livenessScore: liveness_score,
+          decision: decisionStr,
+          verificationFlags: {
+            ...flags,
+            rulesVersion: (dec as { rules_version?: unknown }).rules_version,
+          },
+        }).catch(() => {});
+      }
 
       let issuedPin: { digitalIdentifier: string; pin: string } | null = null;
       if ((dec as { decision?: string }).decision === 'AUTO_APPROVED') {
@@ -424,7 +580,6 @@ export function IdentityVerification() {
         ocrValid: lastOcrValid,
         faceResult: lastFace,
         faceEmbedding: (lastFace as { embedding?: number[] } | null)?.embedding ?? null,
-        faceCompareResult: lastFaceCompare,
         livenessResult: lastLiv,
         decisionResult: dec,
         digitalIdentifier,
@@ -449,11 +604,15 @@ export function IdentityVerification() {
     if (idx === 1) {
       return otpVerified;
     }
+    if (idx === 3) {
+      // Require a successful OCR validation before moving past CIN step
+      return Boolean((ocrValid as { valid?: boolean } | null)?.valid);
+    }
     return true;
   };
 
   const goNext = () => {
-    if (step < 6 && canGoNextFromStep(step)) {
+    if (step < 4 && canGoNextFromStep(step)) {
       if (step === 1) {
         const newStep = 3;
         setStep(newStep);
@@ -682,8 +841,6 @@ export function IdentityVerification() {
           { id: 'otp', label: 'Phone verification' },
           { id: 'cin', label: 'CIN capture & OCR' },
           { id: 'selfie-liveness', label: 'Selfie & liveness' },
-          { id: 'review', label: 'Review & submit' },
-          { id: 'result', label: 'Result' },
         ]}
       />
 
@@ -968,23 +1125,82 @@ export function IdentityVerification() {
       {step === 3 && (
         <StepCard
           title="3. CIN capture & OCR"
-          subtitle="Upload scans or photos of both sides of your CIN. The OCR service will extract fields and compute an OCR score."
+          subtitle="Upload or capture photos of both sides of your CIN. Make sure the document is sharp, well lit, and fully visible."
         >
           <div className="grid gap-4 sm:grid-cols-2">
-            <FileUpload
-              id="cin-front-upload"
-              label="CIN document (front)"
-              accept="image/*,.pdf"
-              description="Upload the front side of your CIN."
-              onChange={(file) => setCinFileFront(file)}
-            />
-            <FileUpload
-              id="cin-back-upload"
-              label="CIN document (back)"
-              accept="image/*,.pdf"
-              description="Upload the back side of your CIN."
-              onChange={(file) => setCinFileBack(file)}
-            />
+            <div className="space-y-3">
+              <FileUpload
+                id="cin-front-upload"
+                label="CIN (front)"
+                accept="image/*,.pdf"
+                description="Upload the front side of your CIN."
+                onChange={(file) => {
+                  setCinFileFront(file);
+                  if (file && identityId) uploadIdentityArtifact(identityId, 'cin-front', file).catch(() => {});
+                }}
+              />
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <p className="text-xs font-medium text-slate-900">Or take a photo</p>
+                <div className="mt-2">
+                  <CameraCapture
+                    id="cin-front-camera"
+                    label="Use camera (rear)"
+                    instructions="Place your CIN inside the frame, then capture."
+                    facingMode="environment"
+                    liveTitle="Capture CIN (front)"
+                    showFrame
+                    guidanceLines={[
+                      'Place your CIN inside the frame',
+                      'Make sure the image is sharp and well lit',
+                      'Avoid glare and shadows',
+                    ]}
+                    onCapture={(file) => {
+                      setCinFileFront(file);
+                      if (identityId) uploadIdentityArtifact(identityId, 'cin-front', file).catch(() => {});
+                    }}
+                  />
+                </div>
+                {cinFileFront && (
+                  <p className="mt-2 text-xs text-emerald-700">Front image ready.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <FileUpload
+                id="cin-back-upload"
+                label="CIN (back)"
+                accept="image/*,.pdf"
+                description="Upload the back side of your CIN."
+                onChange={(file) => {
+                  setCinFileBack(file);
+                  if (file && identityId) uploadIdentityArtifact(identityId, 'cin-back', file).catch(() => {});
+                }}
+              />
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <p className="text-xs font-medium text-slate-900">Or take a photo</p>
+                <div className="mt-2">
+                  <CameraCapture
+                    id="cin-back-camera"
+                    label="Use camera (rear)"
+                    instructions="Place your CIN inside the frame, then capture."
+                    facingMode="environment"
+                    liveTitle="Capture CIN (back)"
+                    showFrame
+                    guidanceLines={[
+                      'Place your CIN inside the frame',
+                      'Make sure the image is sharp and well lit',
+                      'Avoid glare and shadows',
+                    ]}
+                    onCapture={(file) => {
+                      setCinFileBack(file);
+                      if (identityId) uploadIdentityArtifact(identityId, 'cin-back', file).catch(() => {});
+                    }}
+                  />
+                </div>
+                {cinFileBack && <p className="mt-2 text-xs text-emerald-700">Back image ready.</p>}
+              </div>
+            </div>
           </div>
           <p className="mt-2 text-xs text-slate-600">
             Use test images only. Do not upload real IDs.
@@ -1010,8 +1226,19 @@ export function IdentityVerification() {
                         const first = String((data as { firstName?: string }).firstName ?? '').trim();
                         const last = String((data as { lastName?: string }).lastName ?? '').trim();
                         if (first || last) {
-                          updateIdentityOcr(identityId, { firstName: first || undefined, lastName: last || undefined }).catch(() => {});
+                          updateIdentityOcr(identityId, {
+                            firstName: first || undefined,
+                            lastName: last || undefined,
+                          }).catch(() => {});
                         }
+                      }
+                      setAlert({ type: 'success', msg: 'CIN uploaded successfully.' });
+                      if (identityId) {
+                        uploadIdentityArtifact(
+                          identityId,
+                          fileToProcess === cinFileFront ? 'cin-front' : 'cin-back',
+                          fileToProcess,
+                        ).catch(() => {});
                       }
                     });
                   }
@@ -1022,19 +1249,34 @@ export function IdentityVerification() {
               <PrimaryButton
                 type="button"
                 disabled={loading !== null}
-                onClick={() =>
+                onClick={() => {
                   handle(
                     'ocrValidate',
                     () =>
                       ocrValidate({
-                        firstName: String((ocrResult as { firstName?: string })?.firstName ?? firstName).trim(),
-                        lastName: String((ocrResult as { lastName?: string })?.lastName ?? lastName).trim(),
+                        firstName: String(
+                          (ocrResult as { firstName?: string })?.firstName ?? firstName,
+                        ).trim(),
+                        lastName: String(
+                          (ocrResult as { lastName?: string })?.lastName ?? lastName,
+                        ).trim(),
                         dob: String((ocrResult as { dob?: string })?.dob ?? dob).trim(),
-                        cinNumber: String((ocrResult as { cinNumber?: string })?.cinNumber ?? cinNumber).trim(),
+                        cinNumber: String(
+                          (ocrResult as { cinNumber?: string })?.cinNumber ?? cinNumber,
+                        ).trim(),
                       }),
-                    (d) => setOcrValid(d as Record<string, unknown>),
-                  )
-                }
+                    (d) => {
+                      setOcrValid(d as Record<string, unknown>);
+                      const valid = (d as { valid?: boolean }).valid ?? false;
+                      setAlert({
+                        type: valid ? 'success' : 'error',
+                        msg: valid
+                          ? 'Document looks good.'
+                          : "We couldn’t read your document clearly. Please make sure it’s well lit and fully visible, then try again.",
+                      });
+                    },
+                  );
+                }}
               >
                 {loading === 'ocrValidate' ? 'Validating…' : 'Validate fields'}
               </PrimaryButton>
@@ -1060,16 +1302,7 @@ export function IdentityVerification() {
                     <span className="text-slate-500">CIN:</span>{' '}
                     {String((ocrResult as { cinNumber?: string }).cinNumber ?? '—')}
                   </p>
-                  <p>
-                    <span className="text-slate-500">Confidence:</span>{' '}
-                    {(((ocrResult as { ocr_score?: number }).ocr_score ?? 0) as number).toFixed(2)}
-                  </p>
-                  {Array.isArray((ocrResult as { fraudFlags?: string[] }).fraudFlags) &&
-                    (ocrResult as { fraudFlags?: string[] }).fraudFlags!.length > 0 && (
-                      <p className="text-xs text-amber-600">
-                        Flags: {(ocrResult as { fraudFlags?: string[] }).fraudFlags!.join(', ')}
-                      </p>
-                    )}
+                  {/* Technical scores and flags are not shown in the user UI */}
                 </div>
               ) : (
                 <p className="text-slate-500">No OCR extraction yet.</p>
@@ -1077,17 +1310,16 @@ export function IdentityVerification() {
             </div>
             <div className="rounded-xl border border-slate-300 bg-slate-50 p-3">
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                Validation
+                Document check
               </p>
               <p className="mb-1.5 text-[11px] text-slate-500">
-                Checks CIN (8 digits), names, and DOB format. Run OCR extract first so it uses the extracted fields.
+                We quickly check that your CIN details are readable. If not, you may be asked to try again.
               </p>
               {ocrValid ? (
                 <p>
-                  <span className="text-slate-500">Result:</span>{' '}
-                  {(ocrValid as { valid?: boolean }).valid ? 'Valid' : 'Invalid'} ·{' '}
-                  <span className="text-slate-500">Quality:</span>{' '}
-                  {(((ocrValid as { qualityScore?: number }).qualityScore ?? 0) as number).toFixed(2)}
+                  {(ocrValid as { valid?: boolean }).valid
+                    ? 'Your document looks good.'
+                    : "We couldn’t read your document clearly. Please make sure it’s well lit and fully visible, then try again."}
                 </p>
               ) : (
                 <p className="text-slate-600">Validation has not been run yet.</p>
@@ -1095,7 +1327,11 @@ export function IdentityVerification() {
             </div>
           </div>
           <div className="flex justify-end pt-2">
-            <PrimaryButton type="button" onClick={goNext}>
+            <PrimaryButton
+              type="button"
+              disabled={!((ocrValid as { valid?: boolean } | null)?.valid)}
+              onClick={goNext}
+            >
               Continue
             </PrimaryButton>
           </div>
@@ -1106,12 +1342,14 @@ export function IdentityVerification() {
       {step === 4 && (
         <StepCard
           title="4. Selfie & liveness"
-          subtitle="Provide a selfie (upload or camera) and optionally a liveness capture. We extract a face embedding and run a liveness check."
+          subtitle="We’ll verify that it’s really you. Please follow the instructions on screen."
         >
           {/* Selfie: camera only */}
           <div className="space-y-3">
             <p className="text-sm font-medium text-slate-900">Selfie</p>
-            <p className="text-xs text-slate-600">Upload a photo of your face or take one with your camera. It should match the person on the CIN.</p>
+            <p className="text-xs text-slate-600">
+              We’ll now verify that it’s really you. Please follow the instructions on screen.
+            </p>
             <div className="flex flex-wrap items-end gap-4">
               <div className="min-w-0 flex-1">
                 <CameraCapture
@@ -1127,7 +1365,7 @@ export function IdentityVerification() {
             </div>
             <div className="rounded-xl border border-slate-300 bg-slate-50 p-3">
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                Face service response
+                Selfie status
               </p>
               {faceLastAction && (
                 <p className="mb-1 text-[10px] text-slate-500" data-testid="face-last-action">
@@ -1135,36 +1373,36 @@ export function IdentityVerification() {
                 </p>
               )}
               {(loading === 'faceEmbed' || (faceResult as { pending?: boolean })?.pending) ? (
-                <p className="text-slate-600 text-xs">Sending to Face service…</p>
+                <p className="text-slate-600 text-xs">Verifying… This will only take a few seconds.</p>
               ) : faceResult && !(faceResult as { pending?: boolean })?.pending ? (
                 <div className="space-y-1 text-xs">
-                  {(faceResult as { error?: boolean }).error && (
+                  {(faceResult as { error?: boolean }).error ? (
                     <p className="text-amber-700">
-                      {(faceResult as { message?: string }).message ?? 'Request failed.'}
+                      We couldn’t process your selfie. Please ensure your face is clearly visible and try again.
                     </p>
+                  ) : (
+                    <p className="text-slate-600 text-xs">Selfie captured successfully.</p>
                   )}
-                  <p>
-                    <span className="text-slate-500">Face detected:</span>{' '}
-                    {String((faceResult as { face_detected?: boolean }).face_detected ?? '—')}
-                  </p>
-                  <p>
-                    <span className="text-slate-500">Embedding dimension:</span>{' '}
-                    {String((faceResult as { embedding_dim?: number }).embedding_dim ?? 0)}
-                  </p>
-                  <p>
-                    <span className="text-slate-500">Model:</span>{' '}
-                    {String((faceResult as { model?: string }).model ?? '—')}{' '}
-                    {String((faceResult as { version?: string }).version ?? '')}
-                  </p>
                 </div>
               ) : faceFile ? (
                 <p className="text-slate-600 text-xs">
-                  Request may have failed. Try capturing again or check the toast for errors.
+                  We couldn’t process your selfie. Please ensure your face is clearly visible and try again.
                 </p>
               ) : (
-                <p className="text-slate-600 text-xs">No result yet.</p>
+                <p className="text-slate-600 text-xs">No selfie captured yet.</p>
               )}
             </div>
+
+            {faceMatchResult && (
+              <div className="rounded-xl border border-slate-300 bg-slate-50 p-3">
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">Face match</p>
+                <p className="text-xs text-slate-700">
+                  {faceMatchResult.passed
+                    ? `Matched (${faceMatchResult.matchPercent}%).`
+                    : `Not matched (${faceMatchResult.matchPercent}%). Please retake your selfie or recapture the CIN front photo.`}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Liveness */}
@@ -1175,12 +1413,23 @@ export function IdentityVerification() {
                 <CameraVideoCapture
                   id="liveness-video"
                   label="Record liveness video"
-                  instructions="Record up to 10s. Follow the on-screen movements; the check runs automatically when you stop."
+                  instructions="Follow the randomized instructions. The check runs automatically after you submit."
                   onCapture={async (file) => {
                     setLivenessFile(file);
-                    await handle('liveness', () => livenessVerify(file), (d) =>
-                      setLivenessResult(d as Record<string, unknown>),
-                    );
+                    // Always store the recorded video for operator review (latest overwrite-by-reference behavior).
+                    if (identityId) {
+                      uploadIdentityArtifact(identityId, 'liveness-video', file).catch(() => {});
+                    }
+                    await handle('liveness', () => livenessVerify(file), (d) => {
+                      const result = d as { passed?: boolean; message?: string } & Record<string, unknown>;
+                      const passed = Boolean(result.passed);
+                      setLivenessResult({ passed });
+                      setAlert(
+                        passed
+                          ? { type: 'success', msg: 'Liveness check completed.' }
+                          : { type: 'error', msg: 'We couldn’t confirm your identity. Please try again.' },
+                      );
+                    });
                   }}
                 />
               </div>
@@ -1191,21 +1440,11 @@ export function IdentityVerification() {
               </p>
               {livenessResult ? (
                 <div className="space-y-1 text-xs">
-                  <p>
-                    <span className="text-slate-500">Score:</span>{' '}
-                    {(((livenessResult as { liveness_score?: number }).liveness_score ?? 0) as number).toFixed(4)}
+                  <p className="text-slate-600 text-xs">
+                    {(livenessResult as { passed?: boolean }).passed
+                      ? 'Liveness check completed.'
+                      : 'Liveness check failed. Please record again with your face clearly visible.'}
                   </p>
-                  <p>
-                    <span className="text-slate-500">Is live:</span>{' '}
-                    {String((livenessResult as { is_live?: boolean }).is_live ?? '—')}
-                  </p>
-                  {(livenessResult as { metadata?: { source?: string; message?: string } }).metadata && (
-                    <p className="text-slate-500">
-                      <span className="text-slate-500">Source:</span>{' '}
-                      {(livenessResult as { metadata?: { source?: string } }).metadata?.source ?? '—'}.{' '}
-                      {(livenessResult as { metadata?: { message?: string } }).metadata?.message ?? ''}
-                    </p>
-                  )}
                 </div>
               ) : (
                 <p className="text-slate-600 text-xs">No liveness check yet.</p>
@@ -1217,160 +1456,17 @@ export function IdentityVerification() {
             <SecondaryButton type="button" onClick={goBack}>
               Back
             </SecondaryButton>
-            <PrimaryButton type="button" onClick={goNext}>
-              Continue
-            </PrimaryButton>
-          </div>
-        </StepCard>
-      )}
-
-      {step === 5 && (
-        <StepCard
-          title="5. Review & submit"
-          subtitle="Review the collected information and run the full evaluation through the Decision Engine."
-        >
-          <div className="grid gap-4 text-xs text-slate-700 md:grid-cols-2">
-            <div className="space-y-1 rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Identity
-              </p>
-              <p>
-                <span className="text-slate-500">Name:</span>{' '}
-                {ocrResult && ((ocrResult as { firstName?: string }).firstName || (ocrResult as { lastName?: string }).lastName)
-                  ? [((ocrResult as { firstName?: string }).firstName ?? ''), ((ocrResult as { lastName?: string }).lastName ?? '')].filter(Boolean).join(' ')
-                  : (firstName || lastName) ? `${firstName || ''} ${lastName || ''}`.trim() || '—' : '—'}
-              </p>
-              <p>
-                <span className="text-slate-500">DOB:</span> {dob || '—'}
-              </p>
-              <p>
-                <span className="text-slate-500">CIN:</span> {cinNumber || '—'}
-              </p>
-            </div>
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Signals snapshot
-              </p>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <StatusBadge
-                  kind="info"
-                  label={`OCR score: ${
-                    (ocrResult as { ocr_score?: number })?.ocr_score?.toFixed(2) ?? '—'
-                  }`}
-                />
-                <StatusBadge
-                  kind="info"
-                  label={`Face match: ${
-                    (faceCompareResult as { score?: number })?.score?.toFixed(3) ??
-                    (faceResult ? '0.900*' : '—')
-                  }`}
-                />
-                <StatusBadge
-                  kind="info"
-                  label={`Liveness: ${
-                    (livenessResult as { liveness_score?: number })?.liveness_score?.toFixed(3) ??
-                    '—'
-                  }`}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Decision engine (preview)
-            </p>
-              <p>
-                You can either run only the Decision Engine now or run the full flow (create identity + AI
-                services + decision) and jump to the Results screen.
-              </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <SecondaryButton
-                type="button"
-                disabled={loading !== null}
-                onClick={() =>
-                  handle(
-                    'decision',
-                    () =>
-                      decisionEvaluate({
-                        ocr_score: (ocrResult as { ocr_score?: number })?.ocr_score ?? 0.85,
-                        face_score:
-                          (faceCompareResult as { score?: number })?.score ?? (faceResult ? 0.9 : 0.5),
-                        liveness_score:
-                          (livenessResult as { liveness_score?: number })?.liveness_score ?? 0.85,
-                      }),
-                    (d) => setDecisionResult(d as Record<string, unknown>),
-                  )
-                }
-              >
-                {loading === 'decision' ? 'Evaluating…' : 'Evaluate only'}
-              </SecondaryButton>
-              <PrimaryButton
-                type="button"
-                disabled={loading !== null || !dob || !cinNumber}
-                onClick={runFullFlow}
-              >
-                {loading === 'full' ? 'Running full flow…' : 'Run full flow & open results'}
-              </PrimaryButton>
-            </div>
-              {decisionResult && (
-                <div className="mt-2 space-y-1">
-                  <p>
-                    <span className="text-slate-500">Decision:</span>{' '}
-                    {String((decisionResult as { decision?: string }).decision ?? '—')}
-                  </p>
-                  <p>
-                    <span className="text-slate-500">Confidence:</span>{' '}
-                    {(((decisionResult as { confidence?: number }).confidence ?? 0) as number).toFixed(3)}
-                  </p>
-                  {(decisionResult as { rules_version?: string }).rules_version && (
-                    <p>
-                      <span className="text-slate-500">Rules version:</span>{' '}
-                      {String((decisionResult as { rules_version: string }).rules_version)}
-                    </p>
-                  )}
-                </div>
-              )}
-          </div>
-
-          {/* No password fields here; account is created after phone verification */}
-
-          <div className="mt-4 flex justify-between">
-            <SecondaryButton type="button" onClick={goBack}>
-              Back
-            </SecondaryButton>
             <PrimaryButton
               type="button"
-              disabled={loading !== null || !dob || !cinNumber}
+              disabled={
+                loading === 'full' ||
+                !(faceResult && !(faceResult as { error?: boolean; pending?: boolean }).error && !(faceResult as { pending?: boolean }).pending) ||
+                !(livenessResult && (livenessResult as { passed?: boolean }).passed)
+              }
               onClick={runFullFlow}
             >
-              {loading === 'full' ? 'Running full flow…' : 'Run full flow'}
+              {loading === 'full' ? 'Verifying…' : 'Continue & show result'}
             </PrimaryButton>
-          </div>
-        </StepCard>
-      )}
-
-      {/* Step 6: Result (no password; just decision summary) */}
-      {step === 6 && (
-        <StepCard
-          title="6. Result"
-          subtitle="See the decision result for your digital identity verification."
-        >
-          <div className="space-y-3">
-            <div className="space-y-1 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Decision result
-              </p>
-              {decisionResult ? (
-                <pre className="max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-slate-800">
-                  {JSON.stringify(decisionResult, null, 2)}
-                </pre>
-              ) : (
-                <p className="text-slate-500">
-                  No decision result yet. Run the full flow in the previous step to see a decision here.
-                </p>
-              )}
-            </div>
           </div>
         </StepCard>
       )}
@@ -1382,9 +1478,16 @@ export function IdentityVerification() {
           <div className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
             <p>
               <span className="text-slate-500">Full name:</span>{' '}
-              {ocrResult && ((ocrResult as { firstName?: string }).firstName || (ocrResult as { lastName?: string }).lastName)
-                ? [((ocrResult as { firstName?: string }).firstName ?? ''), ((ocrResult as { lastName?: string }).lastName ?? '')].filter(Boolean).join(' ')
-                : '—'}
+              {(() => {
+                const oFirst = (ocrResult as { firstName?: string } | null)?.firstName;
+                const oLast = (ocrResult as { lastName?: string } | null)?.lastName;
+                const iFirst = (identity as { firstName?: string } | null)?.firstName;
+                const iLast = (identity as { lastName?: string } | null)?.lastName;
+                const first = (oFirst ?? iFirst ?? '').trim();
+                const last = (oLast ?? iLast ?? '').trim();
+                const full = [first, last].filter(Boolean).join(' ');
+                return full || '—';
+              })()}
             </p>
             <p>
               <span className="text-slate-500">CIN:</span>{' '}
@@ -1432,11 +1535,12 @@ export function IdentityVerification() {
                     setOcrResult(null);
                     setOcrValid(null);
                     setFaceResult(null);
-                    setFaceCompareResult(null);
                     setLivenessResult(null);
                     setDecisionResult(null);
+                    localStorage.removeItem(LAST_RUN_KEY);
+                    localStorage.removeItem(VERIFICATION_STATE_KEY);
                     setAlert({ type: 'success', msg: 'Mobile ID request cancelled. Identity deleted.' });
-                    navigate('/');
+                    logout();
                   } catch (e) {
                     setAlert({ type: 'error', msg: getErrorMessage(e) });
                   } finally {
