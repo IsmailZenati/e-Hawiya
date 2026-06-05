@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { API, getAccessToken } from './config';
+import { emitAuthExpired } from './utils/authEvents';
 
 const json = { 'Content-Type': 'application/json' };
 
@@ -7,6 +8,22 @@ function authHeader() {
   const token = getAccessToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
+
+// Global auth failure handler: auto-logout on expired/invalid tokens (401).
+axios.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    try {
+      const status = (err as any)?.response?.status;
+      if (status === 401) {
+        emitAuthExpired();
+      }
+    } catch {
+      // ignore
+    }
+    return Promise.reject(err);
+  },
+);
 
 // --- Identity Service ---
 export async function createIdentity(body: {
@@ -37,7 +54,7 @@ export async function getIdentity(id: string) {
 
 export async function getIdentityArtifact(
   identityId: string,
-  kind: 'cin-front' | 'cin-back' | 'selfie' | 'liveness-video',
+  kind: 'cin-front' | 'cin-back' | 'passport' | 'selfie' | 'liveness-video',
 ) {
   const url = `${String(API.identity).replace(/\/$/, '')}/identities/${identityId}/artifacts/${kind}`;
   const { data } = await axios.get(url, {
@@ -68,9 +85,27 @@ export async function listIdentities(params?: {
   return data as any[];
 }
 
+export async function getIdentityKpis(days = 7) {
+  const { data } = await axios.get(`${API.identity}/identities/kpis/summary`, {
+    headers: authHeader(),
+    params: { days },
+  });
+  return data as {
+    generatedAt: string;
+    windowDays: number;
+    totals: { all: number; activeQueue: number };
+    statusCounts: Record<string, number>;
+    decisionCounts: Record<string, number>;
+    riskSummary: { legit: number; suspicious: number; pending: number; rejected: number; needsReview: number };
+    averages: { ocr: number | null; face: number | null; liveness: number | null };
+    recent: { createdLastWindow: number; reviewedLastWindow: number };
+  };
+}
+
 export async function listAuditLogs(params?: {
   actorId?: string;
   action?: string;
+  identityId?: string;
   startDate?: string;
   endDate?: string;
 }) {
@@ -102,7 +137,7 @@ export async function updateIdentityOcr(id: string, data: { firstName?: string; 
 
 export async function uploadIdentityArtifact(
   identityId: string,
-  kind: 'cin-front' | 'cin-back' | 'selfie' | 'liveness-video',
+  kind: 'cin-front' | 'cin-back' | 'passport' | 'selfie' | 'liveness-video',
   file: File,
 ) {
   const fd = new FormData();
@@ -182,7 +217,7 @@ export async function livenessVerify(file: File) {
       headers: authHeader(),
       timeout: 30000,
     });
-    return data as { passed: boolean; message?: string };
+    return data as { passed: boolean; message?: string; liveness_score?: number; metadata?: unknown };
   } catch (e) {
     throw e;
   }
@@ -290,6 +325,12 @@ export async function updateUserStatus(id: string, isActive: boolean) {
   return data;
 }
 
+export async function deleteUser(id: string) {
+  await axios.delete(`${API.auth}/users/${id}`, {
+    headers: authHeader(),
+  });
+}
+
 // --- Helpers ---
 export function getErrorMessage(err: unknown): string {
   if (err instanceof AxiosError) {
@@ -297,21 +338,21 @@ export function getErrorMessage(err: unknown): string {
     if (!err.response) {
       const url = err.config?.url || '';
       if (url.includes('8003')) {
-        return 'Network error: Make sure the OCR service is running on http://localhost:8003';
+        return `Network error: OCR service is unreachable (${API.ocr})`;
       }
       if (url.includes('8004')) {
-        return 'Network error: Make sure the Face service is running on http://localhost:8004';
+        return `Network error: Face service is unreachable (${API.face})`;
       }
       if (url.includes('8005')) {
-        return 'Network error: Make sure the Liveness service is running on http://localhost:8005';
+        return `Network error: Liveness service is unreachable (${API.liveness})`;
       }
       if (url.includes('8000')) {
-        return 'Network error: Make sure the Decision Engine is running on http://localhost:8000';
+        return `Network error: Decision Engine is unreachable (${API.decision})`;
       }
       if (url.includes('3001')) {
-        return 'Network error: Make sure the Identity service is running on http://localhost:3001';
+        return `Network error: Identity service is unreachable (${API.identity})`;
       }
-      return 'Network error: Make sure the API Gateway is running on http://localhost:3000';
+      return `Network error: API Gateway is unreachable (${API.auth})`;
     }
     // Backend returned an error
     if (err.response.data) {

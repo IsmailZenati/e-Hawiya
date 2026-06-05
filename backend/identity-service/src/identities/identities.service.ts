@@ -10,12 +10,14 @@ import axios from 'axios';
 import * as FormData from 'form-data';
 import * as fs from 'fs';
 import * as path from 'path';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class IdentitiesService {
   constructor(
     @InjectModel(Identity.name) private identityModel: Model<IdentityDocument>,
     private auditLogService: AuditLogService,
+    private mailService: MailService,
   ) {}
 
   async create(createIdentityDto: CreateIdentityDto, actorId?: string): Promise<IdentityDocument> {
@@ -25,6 +27,7 @@ export class IdentitiesService {
     
     const identity = new this.identityModel({
       ...createIdentityDto,
+      email: createIdentityDto.email.toLowerCase().trim(),
       dob: new Date(createIdentityDto.dob),
       status: IdentityStatus.PENDING, // Default, will be determined by business rules
       statusHistory: [
@@ -36,17 +39,35 @@ export class IdentitiesService {
       ],
     });
 
-    const savedIdentity = await identity.save();
+    try {
+      const savedIdentity = await identity.save();
 
-    // TODO: Log creation audit entry
-    await this.auditLogService.log({
-      action: 'IDENTITY_CREATED',
-      actorId: actorId || null,
-      path: '/identities',
-      details: { identityId: savedIdentity._id.toString() },
-    });
+      await this.auditLogService.log({
+        action: 'IDENTITY_CREATED',
+        actorId: actorId || null,
+        path: '/identities',
+        details: { identityId: savedIdentity._id.toString() },
+      });
 
-    return savedIdentity;
+      void this.mailService.sendApplicationPendingEmail({
+        to: savedIdentity.email,
+        cinNumber: savedIdentity.cinNumber,
+        variant: 'new',
+      });
+
+      return savedIdentity;
+    } catch (e: any) {
+      // Duplicate cinNumber (race, double submit, or DB row still present): return existing row
+      const dupCin =
+        e?.code === 11000 && (e?.keyPattern?.cinNumber != null || e?.keyValue?.cinNumber != null);
+      if (dupCin) {
+        const existing = await this.identityModel.findOne({ cinNumber: createIdentityDto.cinNumber }).exec();
+        if (existing) {
+          return existing;
+        }
+      }
+      throw e;
+    }
   }
 
   async findOne(id: string): Promise<IdentityDocument> {
@@ -87,6 +108,98 @@ export class IdentitiesService {
     return this.identityModel.find(q).sort({ updatedAt: -1 }).skip(skip).limit(limit).exec();
   }
 
+  async getDashboardKpis(days: number = 7): Promise<{
+    generatedAt: string;
+    windowDays: number;
+    totals: { all: number; activeQueue: number };
+    statusCounts: Record<string, number>;
+    decisionCounts: Record<string, number>;
+    riskSummary: { legit: number; suspicious: number; pending: number; rejected: number; needsReview: number };
+    averages: { ocr: number | null; face: number | null; liveness: number | null };
+    recent: { createdLastWindow: number; reviewedLastWindow: number };
+  }> {
+    const windowDays = Math.min(90, Math.max(1, Number(days || 7)));
+    const now = new Date();
+    const from = new Date(now.getTime() - windowDays * 24 * 60 * 60 * 1000);
+
+    const [totalAll, rawStatus, rawDecision, avgRow, recentCreated, recentReviewed] = await Promise.all([
+      this.identityModel.countDocuments({}).exec(),
+      this.identityModel.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]).exec(),
+      this.identityModel.aggregate([{ $group: { _id: '$decision', count: { $sum: 1 } } }]).exec(),
+      this.identityModel
+        .aggregate([
+          {
+            $group: {
+              _id: null,
+              ocr: {
+                $avg: {
+                  $cond: [{ $and: [{ $ne: ['$ocrScore', null] }, { $isNumber: '$ocrScore' }] }, '$ocrScore', null],
+                },
+              },
+              face: {
+                $avg: {
+                  $cond: [{ $and: [{ $ne: ['$faceScore', null] }, { $isNumber: '$faceScore' }] }, '$faceScore', null],
+                },
+              },
+              liveness: {
+                $avg: {
+                  $cond: [{ $and: [{ $ne: ['$livenessScore', null] }, { $isNumber: '$livenessScore' }] }, '$livenessScore', null],
+                },
+              },
+            },
+          },
+        ])
+        .exec(),
+      this.identityModel.countDocuments({ createdAt: { $gte: from } }).exec(),
+      this.identityModel
+        .countDocuments({
+          updatedAt: { $gte: from },
+          status: { $in: [IdentityStatus.AUTO_APPROVED, IdentityStatus.APPROVED_AFTER_REVIEW, IdentityStatus.AUTO_REJECTED, IdentityStatus.REJECTED_AFTER_REVIEW] },
+        })
+        .exec(),
+    ]);
+
+    const statusCounts: Record<string, number> = {};
+    for (const row of rawStatus as Array<{ _id: string; count: number }>) {
+      if (row?._id) statusCounts[String(row._id)] = Number(row.count ?? 0);
+    }
+
+    const decisionCounts: Record<string, number> = {};
+    for (const row of rawDecision as Array<{ _id: string; count: number }>) {
+      if (row?._id) decisionCounts[String(row._id)] = Number(row.count ?? 0);
+    }
+
+    const legit = (statusCounts[IdentityStatus.AUTO_APPROVED] ?? 0) + (statusCounts[IdentityStatus.APPROVED_AFTER_REVIEW] ?? 0);
+    const suspicious = statusCounts[IdentityStatus.MANUAL_REVIEW] ?? 0;
+    const pending = statusCounts[IdentityStatus.PENDING] ?? 0;
+    const rejected = (statusCounts[IdentityStatus.AUTO_REJECTED] ?? 0) + (statusCounts[IdentityStatus.REJECTED_AFTER_REVIEW] ?? 0);
+    const needsReview = Math.max(0, totalAll - (legit + suspicious + pending + rejected));
+
+    const firstAvg = (avgRow?.[0] as { ocr?: number; face?: number; liveness?: number } | undefined) ?? {};
+    const norm = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Number(v.toFixed(4)) : null);
+
+    return {
+      generatedAt: now.toISOString(),
+      windowDays,
+      totals: {
+        all: totalAll,
+        activeQueue: pending + suspicious,
+      },
+      statusCounts,
+      decisionCounts,
+      riskSummary: { legit, suspicious, pending, rejected, needsReview },
+      averages: {
+        ocr: norm(firstAvg.ocr),
+        face: norm(firstAvg.face),
+        liveness: norm(firstAvg.liveness),
+      },
+      recent: {
+        createdLastWindow: recentCreated,
+        reviewedLastWindow: recentReviewed,
+      },
+    };
+  }
+
   async linkToUser(identityId: string, userId: string): Promise<IdentityDocument> {
     const identity = await this.identityModel.findById(identityId).exec();
     if (!identity) {
@@ -106,10 +219,12 @@ export class IdentitiesService {
     // TODO: Validate business rules based on rulesVersion
 
     const identity = await this.identityModel.findById(id).exec();
-    
+
     if (!identity) {
       throw new NotFoundException(`Identity with ID ${id} not found`);
     }
+
+    const previousStatus = identity.status;
 
     // Append new status entry to history
     const statusEntry = {
@@ -132,12 +247,45 @@ export class IdentitiesService {
       path: `/identities/${id}/status`,
       details: {
         identityId: id,
-        oldStatus: identity.statusHistory[identity.statusHistory.length - 2]?.status,
+        oldStatus: previousStatus,
         newStatus: updateStatusDto.status,
         reason: updateStatusDto.reason,
         rulesVersion: updateStatusDto.rulesVersion,
       },
     });
+
+    if (previousStatus !== updateStatusDto.status) {
+      const terminalStatuses: IdentityStatus[] = [
+        IdentityStatus.AUTO_APPROVED,
+        IdentityStatus.AUTO_REJECTED,
+        IdentityStatus.APPROVED_AFTER_REVIEW,
+        IdentityStatus.REJECTED_AFTER_REVIEW,
+      ];
+      if (terminalStatuses.includes(updateStatusDto.status)) {
+        void this.mailService.sendIdentityDecisionEmail({
+          to: updatedIdentity.email,
+          cinNumber: updatedIdentity.cinNumber,
+          newStatus: updateStatusDto.status,
+          previousStatus,
+          reason: updateStatusDto.reason,
+        });
+      } else if (updateStatusDto.status === IdentityStatus.MANUAL_REVIEW) {
+        void this.mailService.sendManualReviewEmail({
+          to: updatedIdentity.email,
+          cinNumber: updatedIdentity.cinNumber,
+          previousStatus,
+        });
+      } else if (
+        updateStatusDto.status === IdentityStatus.PENDING &&
+        previousStatus !== IdentityStatus.PENDING
+      ) {
+        void this.mailService.sendApplicationPendingEmail({
+          to: updatedIdentity.email,
+          cinNumber: updatedIdentity.cinNumber,
+          variant: 'updated',
+        });
+      }
+    }
 
     return updatedIdentity;
   }
@@ -163,7 +311,7 @@ export class IdentitiesService {
 
   async updateArtifactPath(
     id: string,
-    type: 'cinFront' | 'cinBack' | 'selfie' | 'livenessVideo',
+    type: 'cinFront' | 'cinBack' | 'passport' | 'selfie' | 'livenessVideo',
     filePath: string,
     actorId?: string,
   ): Promise<IdentityDocument> {
@@ -172,6 +320,7 @@ export class IdentitiesService {
 
     if (type === 'cinFront') identity.cinFrontPath = filePath;
     if (type === 'cinBack') identity.cinBackPath = filePath;
+    if (type === 'passport') identity.passportPath = filePath;
     if (type === 'selfie') identity.selfiePath = filePath;
     if (type === 'livenessVideo') identity.livenessVideoPath = filePath;
 
@@ -183,6 +332,21 @@ export class IdentitiesService {
       details: { identityId: id, type, filePath },
     });
     return updated;
+  }
+
+  /** Map decision-engine output to identity workflow status (triggers applicant emails). */
+  private statusFromEngineDecision(decision?: string): IdentityStatus | null {
+    if (!decision) return null;
+    switch (decision) {
+      case 'AUTO_APPROVED':
+        return IdentityStatus.AUTO_APPROVED;
+      case 'AUTO_REJECTED':
+        return IdentityStatus.AUTO_REJECTED;
+      case 'MANUAL_REVIEW':
+        return IdentityStatus.MANUAL_REVIEW;
+      default:
+        return null;
+    }
   }
 
   async updateEvaluation(id: string, dto: UpdateEvaluationDto, actorId?: string): Promise<IdentityDocument> {
@@ -208,6 +372,20 @@ export class IdentitiesService {
         decision: dto.decision,
       },
     });
+
+    const nextStatus = this.statusFromEngineDecision(dto.decision);
+    if (nextStatus && nextStatus !== updated.status) {
+      const rulesVersion =
+        typeof dto.verificationFlags?.rulesVersion === 'string'
+          ? dto.verificationFlags.rulesVersion
+          : undefined;
+      return this.updateStatus(
+        id,
+        { status: nextStatus, rulesVersion },
+        actorId,
+      );
+    }
+
     return updated;
   }
 
@@ -225,19 +403,19 @@ export class IdentitiesService {
     const embedUrl = `${faceBaseUrl}/face/embed`;
     const compareUrl = `${faceBaseUrl}/face/compare`;
 
-    const cinRel = identity.cinFrontPath;
+    const docRel = identity.passportPath || identity.cinFrontPath;
     const selfieRel = identity.selfiePath;
-    if (!cinRel) {
-      return { ok: false, recapture: 'cin-front', message: 'Missing CIN front image' };
+    if (!docRel) {
+      return { ok: false, recapture: 'cin-front', message: 'Missing document image (CIN front or passport)' };
     }
     if (!selfieRel) {
       return { ok: false, recapture: 'selfie', message: 'Missing selfie image' };
     }
 
-    const cinAbs = path.resolve(process.cwd(), cinRel);
+    const cinAbs = path.resolve(process.cwd(), docRel);
     const selfieAbs = path.resolve(process.cwd(), selfieRel);
     if (!fs.existsSync(cinAbs)) {
-      return { ok: false, recapture: 'cin-front', message: 'CIN front file is missing on server' };
+      return { ok: false, recapture: 'cin-front', message: 'Document image file is missing on server' };
     }
     if (!fs.existsSync(selfieAbs)) {
       return { ok: false, recapture: 'selfie', message: 'Selfie file is missing on server' };
@@ -264,9 +442,9 @@ export class IdentitiesService {
         action: 'FACE_MATCH_RUN',
         actorId: actorId || null,
         path: `/identities/${id}/face-match`,
-        details: { identityId: id, ok: false, recapture: 'cin-front', reason: 'NO_FACE_IN_CIN' },
+        details: { identityId: id, ok: false, recapture: 'cin-front', reason: 'NO_FACE_IN_DOCUMENT' },
       });
-      return { ok: false, recapture: 'cin-front', message: 'No face detected on CIN front' };
+      return { ok: false, recapture: 'cin-front', message: 'No face detected on your ID document' };
     }
 
     const selfieEmbed = await postEmbed(selfieBuf, path.basename(selfieAbs));

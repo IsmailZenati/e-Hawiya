@@ -4,30 +4,26 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Primary – teal / greenish blue
         brand: {
-          DEFAULT: '#0f766e', // teal-700
-          light: '#14b8a6', // teal-500
-          dark: '#0f766e',
+          DEFAULT: '#0f766e',
+          light: '#14b8a6',
+          dark: '#0d5c56',
         },
-        // Secondary – dark navy blue
         navy: {
           DEFAULT: '#0b1f3b',
           light: '#12254a',
           dark: '#060d1f',
         },
-        // Accent – red / crimson
         accent: {
           DEFAULT: '#b91c1c',
           light: '#fca5a5',
           dark: '#7f1d1d',
         },
-        // Surfaces for light theme
         surface: {
-          DEFAULT: '#f3f4f6', // light gray app background
-          alt: '#ffffff', // card background
+          DEFAULT: '#f1f5f9',
+          alt: '#ffffff',
         },
-        muted: '#6b7280',
+        muted: '#64748b',
         success: '#16a34a',
         warning: '#f59e0b',
         danger: '#dc2626',
@@ -37,10 +33,10 @@ module.exports = {
         '2xl': '1rem',
       },
       boxShadow: {
-        soft: '0 18px 40px rgba(15, 23, 42, 0.12)',
+        soft: '0 18px 40px rgba(15, 23, 42, 0.08)',
+        card: '0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06)',
       },
     },
   },
   plugins: [],
 };
-

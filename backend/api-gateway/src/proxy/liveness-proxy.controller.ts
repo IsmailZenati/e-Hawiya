@@ -61,6 +61,8 @@ export class LivenessProxyController {
     );
     return {
       passed,
+      liveness_score: typeof raw?.liveness_score === 'number' ? raw.liveness_score : undefined,
+      metadata: raw?.metadata,
       message: passed ? 'Liveness check completed.' : 'We couldn’t confirm your identity. Please try again.',
     };
   }

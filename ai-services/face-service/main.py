@@ -18,7 +18,7 @@ from config import (
     SIMILARITY_THRESHOLD,
 )
 from schemas import EmbedResponse, CompareRequest, CompareResponse
-from arcface_adapter import get_embedding, cosine_similarity
+from arcface_adapter import get_embedding, cosine_similarity, _load_model
 
 app = FastAPI(
     title="Face Service",
@@ -35,13 +35,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+LOG_REQUESTS = os.getenv("FACE_LOG_REQUESTS", "false").lower() in {"1", "true", "yes", "on"}
+
 
 @app.middleware("http")
 async def log_requests(request, call_next):
-    """Log every request so we can see if the frontend is hitting this service."""
-    method = request.scope.get("method", "?")
-    path = request.scope.get("path", "?")
-    print(f"[FACE] {method} {path}", flush=True)
+    """Optional request logging for debugging noisy traffic."""
+    if LOG_REQUESTS:
+        method = request.scope.get("method", "?")
+        path = request.scope.get("path", "?")
+        print(f"[FACE] {method} {path}", flush=True)
     response = await call_next(request)
     return response
 
@@ -49,6 +52,15 @@ async def log_requests(request, call_next):
 @app.get("/")
 async def root():
     return {"status": "ok", "service": "face-service"}
+
+@app.on_event("startup")
+async def startup_check():
+    # Fail fast if InsightFace is not active. No fallbacks allowed.
+    _load_model()
+    print(
+        f"[FACE] ✅ InsightFace active. version={MODEL_VERSION} threshold={SIMILARITY_THRESHOLD}",
+        flush=True,
+    )
 
 
 @app.post("/face/embed", response_model=EmbedResponse)
@@ -59,15 +71,18 @@ async def embed(
     """
     Extract face embedding from an image.
 
-    Uses deterministic stub embedding (hash of bytes) when ArcFace is not loaded.
+    Real model only. If InsightFace cannot load, the service fails at startup.
     """
     raw = await file.read()
     file_size = len(raw)
     filename = file.filename or "?"
     print(f"[FACE] POST /face/embed received file_size={file_size} filename={filename}", flush=True)
     try:
-        embedding, face_detected = get_embedding(raw, force_face_detected=force_face_detected)
-        print(f"[FACE] get_embedding done face_detected={face_detected} embedding_len={len(embedding) if embedding else 0}", flush=True)
+        embedding, face_detected, version_tag = get_embedding(raw, force_face_detected=force_face_detected)
+        print(
+            f"[FACE] get_embedding done face_detected={face_detected} embedding_len={len(embedding) if embedding else 0} version={version_tag}",
+            flush=True,
+        )
 
         if not face_detected:
             print("[FACE] returning face_detected=False (no face in image)", flush=True)
@@ -76,7 +91,7 @@ async def embed(
                 face_detected=False,
                 embedding_dim=EMBEDDING_DIM,
                 model=MODEL_NAME,
-                version=MODEL_VERSION,
+                version=version_tag if version_tag != "none" else "no-face",
             )
 
         print(f"[FACE] returning face_detected=True embedding_dim={len(embedding)}", flush=True)
@@ -85,7 +100,7 @@ async def embed(
             face_detected=True,
             embedding_dim=EMBEDDING_DIM,
             model=MODEL_NAME,
-            version=MODEL_VERSION,
+            version=version_tag,
         )
     except Exception as e:
         import traceback

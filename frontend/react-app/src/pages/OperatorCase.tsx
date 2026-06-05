@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { getIdentity, getErrorMessage, getIdentityArtifact } from '../api';
 import { ResultCard } from '../components/ResultCard';
 import { Toast } from '../components/Toast';
+import { VerificationFlagsPanel } from '../components/VerificationFlagsPanel';
 
 type Identity = {
   _id?: string;
@@ -24,6 +25,7 @@ export function OperatorCase() {
   const [artifactUrls, setArtifactUrls] = useState<{
     cinFront?: string | null;
     cinBack?: string | null;
+    passport?: string | null;
     selfie?: string | null;
     liveness?: string | null;
   }>({});
@@ -33,6 +35,7 @@ export function OperatorCase() {
       [
         ['cinFront', 'cin-front'],
         ['cinBack', 'cin-back'],
+        ['passport', 'passport'],
         ['selfie', 'selfie'],
         ['liveness', 'liveness-video'],
       ] as const,
@@ -106,24 +109,7 @@ export function OperatorCase() {
 
       <ResultCard title="Flags & reasons (system)">
         {row?.verificationFlags ? (
-          <>
-            {Array.isArray((row.verificationFlags as any).reasons) &&
-              (row.verificationFlags as any).reasons.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-2">
-                  {(row.verificationFlags as any).reasons.map((r: string) => (
-                    <span
-                      key={r}
-                      className="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800"
-                    >
-                      {r}
-                    </span>
-                  ))}
-                </div>
-              )}
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800">
-              {JSON.stringify(row.verificationFlags, null, 2)}
-            </pre>
-          </>
+          <VerificationFlagsPanel flags={row.verificationFlags} />
         ) : (
           <p className="text-sm text-slate-600">No flags.</p>
         )}
@@ -156,6 +142,20 @@ export function OperatorCase() {
             <p className="text-sm text-slate-600">Not available.</p>
           )}
           <p className="mt-2 text-xs text-slate-500">If missing, user didn’t upload it yet (or access is denied).</p>
+        </ResultCard>
+
+        <ResultCard title="Passport (data page)">
+          {artifactUrls.passport ? (
+            <img
+              src={artifactUrls.passport}
+              alt="Passport data page"
+              className="w-full rounded-xl border border-slate-200 bg-white"
+              onError={() => {}}
+            />
+          ) : (
+            <p className="text-sm text-slate-600">Not available.</p>
+          )}
+          <p className="mt-2 text-xs text-slate-500">Shown when the applicant used passport instead of CIN.</p>
         </ResultCard>
 
         <ResultCard title="Selfie">

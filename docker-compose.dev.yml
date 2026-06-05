@@ -1,0 +1,143 @@
+# Dev stack: Node + AI services in Docker, MongoDB on the host (same as mongodb://localhost:27017 from your machine).
+# Containers reach the host via host.docker.internal (set DEV_MONGO_URI to override).
+x-dev-mongo: &dev-mongo-uri
+  MONGO_URI: "${DEV_MONGO_URI:-mongodb://host.docker.internal:27017/digital-identity-platform}"
+
+services:
+  frontend-dev:
+    profiles: ["dev"]
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "if [ ! -x node_modules/.bin/vite ]; then npm ci; fi && npm run dev -- --host 0.0.0.0 --port 5173"
+    volumes:
+      - ./frontend/react-app:/app
+      - frontend_node_modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      api-gateway-dev:
+        condition: service_started
+
+  identity-service-dev:
+    profiles: ["dev"]
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "if [ ! -x node_modules/.bin/nest ]; then npm ci; fi && npm run start:dev"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      PORT: "3001"
+      <<: *dev-mongo-uri
+      FACE_SERVICE_URL: "http://face-service-dev:8004"
+      # JWT_SECRET: read from mounted backend/identity-service/.env (must match api-gateway/.env)
+    volumes:
+      - ./backend/identity-service:/app
+      - identity_node_modules:/app/node_modules
+    ports:
+      - "3001:3001"
+    depends_on:
+      face-service-dev:
+        condition: service_started
+
+  api-gateway-dev:
+    profiles: ["dev"]
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "if [ ! -x node_modules/.bin/nest ]; then npm ci; fi && npm run start:dev"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      PORT: "3000"
+      <<: *dev-mongo-uri
+      IDENTITY_SERVICE_URL: "http://identity-service-dev:3001"
+      FACE_SERVICE_URL: "http://face-service-dev:8004"
+      LIVENESS_SERVICE_URL: "http://liveness-service-dev:8005"
+      # JWT_* / BCRYPT: read from mounted backend/api-gateway/.env (same JWT_SECRET as identity-service/.env)
+    volumes:
+      - ./backend/api-gateway:/app
+      - api_gateway_node_modules:/app/node_modules
+    ports:
+      - "3000:3000"
+    depends_on:
+      identity-service-dev:
+        condition: service_started
+      face-service-dev:
+        condition: service_started
+      liveness-service-dev:
+        condition: service_started
+
+  decision-engine-dev:
+    profiles: ["dev"]
+    build:
+      context: ./ai-services/decision-engine
+      dockerfile: Dockerfile
+    environment:
+      PORT: "8000"
+      LIVENESS_SERVICE_URL: "http://liveness-service-dev:8005"
+    command: python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload --no-access-log
+    volumes:
+      - ./ai-services/decision-engine:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      liveness-service-dev:
+        condition: service_started
+
+  ocr-service-dev:
+    profiles: ["dev"]
+    build:
+      context: ./ai-services/ocr-service
+      dockerfile: Dockerfile
+    environment:
+      PORT: "8003"
+    command: python -m uvicorn main:app --host 0.0.0.0 --port 8003 --reload --no-access-log
+    volumes:
+      - ./ai-services/ocr-service:/app
+      # EasyOCR weights live under ~/.EasyOCR — persist so you download once per machine, not every container recreate
+      - easyocr_models:/home/appuser/.EasyOCR
+    ports:
+      - "8003:8003"
+
+  face-service-dev:
+    profiles: ["dev"]
+    build:
+      context: ./ai-services/face-service
+      dockerfile: Dockerfile
+    environment:
+      PORT: "8004"
+      FACE_LOG_REQUESTS: "false"
+    command: python -m uvicorn main:app --host 0.0.0.0 --port 8004 --no-access-log
+    volumes:
+      - ./ai-services/face-service:/app
+      # InsightFace weights cache (~/.insightface) so downloads persist across rebuilds
+      - insightface_models:/home/appuser/.insightface
+    ports:
+      - "8004:8004"
+
+  liveness-service-dev:
+    profiles: ["dev"]
+    build:
+      context: ./ai-services/liveness-service
+      dockerfile: Dockerfile
+    environment:
+      PORT: "8005"
+      LIVENESS_THRESHOLD: "${LIVENESS_THRESHOLD:-0.5}"
+    command: python -m uvicorn main:app --host 0.0.0.0 --port 8005 --no-access-log
+    volumes:
+      - ./ai-services/liveness-service:/app
+      # DeepFace / TensorFlow caches
+      - deepface_models:/home/appuser/.deepface
+      - keras_cache:/home/appuser/.keras
+      - py_cache:/home/appuser/.cache
+    ports:
+      - "8005:8005"
+
+volumes:
+  frontend_node_modules:
+  identity_node_modules:
+  api_gateway_node_modules:
+  easyocr_models:
+  insightface_models:
+  deepface_models:
+  keras_cache:
+  py_cache:

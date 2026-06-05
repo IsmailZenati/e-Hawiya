@@ -1,11 +1,18 @@
 import { Injectable } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
+import { ConfigService } from '@nestjs/config';
+import { firstValueFrom } from 'rxjs';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User, UserDocument, UserRole } from './schemas/user.schema';
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectModel(User.name) private userModel: Model<UserDocument>) {}
+  constructor(
+    @InjectModel(User.name) private userModel: Model<UserDocument>,
+    private httpService: HttpService,
+    private configService: ConfigService,
+  ) {}
 
   async findByEmail(email: string): Promise<UserDocument | null> {
     return this.userModel.findOne({ email }).exec();
@@ -56,5 +63,49 @@ export class UsersService {
       { isActive },
       { new: true },
     ).exec();
+  }
+
+  async deleteById(id: string): Promise<boolean> {
+    const res = await this.userModel.deleteOne({ _id: id }).exec();
+    return (res as any)?.deletedCount === 1;
+  }
+
+  /**
+   * Admin deletion should remove both:
+   * - user record in API Gateway DB
+   * - identity record in Identity Service (if it exists)
+   *
+   * We use CIN linkage (public Identity Service endpoints) when available.
+   */
+  async deleteUserAndRelatedIdentity(userId: string): Promise<{ userDeleted: boolean; identityDeleted?: boolean }> {
+    const user = await this.findById(userId);
+    if (!user) return { userDeleted: false };
+
+    let identityDeleted: boolean | undefined = undefined;
+
+    const cin = String((user as any).cinNumber ?? '').trim();
+    if (cin) {
+      const base = (this.configService.get<string>('IDENTITY_SERVICE_URL', 'http://localhost:3001') || '').replace(/\/$/, '');
+      try {
+        const lookup = await firstValueFrom(
+          this.httpService.get(`${base}/identities/by-cin/${encodeURIComponent(cin)}`, { timeout: 7000 }),
+        );
+        const identityId =
+          (lookup.data?.identity?.id as string | undefined) ?? (lookup.data?.identity?._id as string | undefined);
+        if (lookup.data?.exists && identityId) {
+          await firstValueFrom(
+            this.httpService.delete(`${base}/identities/${encodeURIComponent(String(identityId))}`, { timeout: 7000 }),
+          );
+          identityDeleted = true;
+        } else {
+          identityDeleted = false;
+        }
+      } catch {
+        // Best-effort: if Identity Service is down or lookup fails, still delete the user.
+      }
+    }
+
+    const userDeleted = await this.deleteById(userId);
+    return { userDeleted, identityDeleted };
   }
 }

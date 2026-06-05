@@ -7,12 +7,16 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   leftIcon?: ReactNode;
 };
 
+const base =
+  'inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50';
+
 export function PrimaryButton({ className = '', leftIcon, children, ...rest }: ButtonProps) {
   return (
     <button
       {...rest}
       className={[
-        'inline-flex items-center justify-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50',
+        base,
+        'bg-brand text-white shadow-sm hover:bg-brand-dark',
         className,
       ].join(' ')}
     >
@@ -27,7 +31,8 @@ export function SecondaryButton({ className = '', leftIcon, children, ...rest }:
     <button
       {...rest}
       className={[
-        'inline-flex items-center justify-center gap-2 rounded-full border border-navy bg-white px-4 py-2 text-sm font-semibold text-navy shadow-sm transition hover:bg-navy hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-50',
+        base,
+        'border border-navy/20 bg-white text-navy shadow-sm hover:border-navy hover:bg-navy hover:text-white',
         className,
       ].join(' ')}
     >
@@ -36,4 +41,3 @@ export function SecondaryButton({ className = '', leftIcon, children, ...rest }:
     </button>
   );
 }
-

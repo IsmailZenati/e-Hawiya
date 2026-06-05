@@ -54,7 +54,7 @@ export class IdentitiesController {
   }
 
   @Get()
-  @Roles('admin', 'operator', 'auditor')
+  @Roles('admin', 'operator', 'auditor', 'logger')
   async findMany(
     @Query('status') status?: string,
     @Query('email') email?: string,
@@ -70,6 +70,12 @@ export class IdentitiesController {
       limit: limit ? Number(limit) : undefined,
       skip: skip ? Number(skip) : undefined,
     });
+  }
+
+  @Get('kpis/summary')
+  @Roles('admin', 'operator', 'auditor', 'logger')
+  async getKpiSummary(@Query('days') days?: string) {
+    return this.identitiesService.getDashboardKpis(days ? Number(days) : 7);
   }
 
   @Post()
@@ -153,6 +159,20 @@ export class IdentitiesController {
     return this.identitiesService.updateArtifactPath(id, 'cinBack', rel, actorId);
   }
 
+  @Post(':id/artifacts/passport')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  async uploadPassport(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: Request,
+  ) {
+    if (!file) throw new BadRequestException('file is required');
+    const actorId = (req as any).user?.sub ?? 'system';
+    const rel = this.saveUploadedFile(id, 'passport', file);
+    return this.identitiesService.updateArtifactPath(id, 'passport', rel, actorId);
+  }
+
   @Post(':id/artifacts/selfie')
   @HttpCode(HttpStatus.OK)
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
@@ -192,6 +212,7 @@ export class IdentitiesController {
     const map: Record<string, string | undefined> = {
       'cin-front': (identity as any).cinFrontPath,
       'cin-back': (identity as any).cinBackPath,
+      passport: (identity as any).passportPath,
       selfie: (identity as any).selfiePath,
       'liveness-video': (identity as any).livenessVideoPath,
     };

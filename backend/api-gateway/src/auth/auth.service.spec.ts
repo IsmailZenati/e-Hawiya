@@ -3,9 +3,12 @@ import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { HttpService } from '@nestjs/axios';
+import { OtpService } from '../otp/otp.service';
 import * as bcrypt from 'bcrypt';
 import { UnauthorizedException, ConflictException } from '@nestjs/common';
 import { UserRole } from '../users/schemas/user.schema';
+import { of } from 'rxjs';
 
 jest.mock('bcrypt');
 
@@ -24,6 +27,9 @@ describe('AuthService', () => {
             findByEmail: jest.fn(),
             create: jest.fn(),
             findById: jest.fn(),
+            findByCinNumber: jest.fn(),
+            findByDigitalIdentifier: jest.fn(),
+            createMobileUser: jest.fn(),
           },
         },
         {
@@ -31,6 +37,20 @@ describe('AuthService', () => {
           useValue: {
             signAsync: jest.fn(),
             verifyAsync: jest.fn(),
+          },
+        },
+        {
+          provide: HttpService,
+          useValue: {
+            get: jest.fn().mockReturnValue(of({ data: { exists: true } })),
+            post: jest.fn().mockReturnValue(of({ data: {} })),
+            delete: jest.fn().mockReturnValue(of({ data: {} })),
+          },
+        },
+        {
+          provide: OtpService,
+          useValue: {
+            verifyOtp: jest.fn().mockResolvedValue({ success: true, message: 'ok' }),
           },
         },
         {

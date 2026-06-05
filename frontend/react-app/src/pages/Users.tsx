@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getUsers, updateUserRoles, updateUserStatus, getErrorMessage } from '../api';
+import { deleteUser, getUsers, updateUserRoles, updateUserStatus, getErrorMessage } from '../api';
 import { Toast } from '../components/Toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { SecondaryButton } from '../components/Buttons';
@@ -60,6 +60,18 @@ export function Users() {
     }
   };
 
+  const handleDeleteUser = async (user: User) => {
+    const ok = window.confirm(`Delete user "${user.email}"? This cannot be undone.`);
+    if (!ok) return;
+    try {
+      await deleteUser(user.id);
+      setToast({ type: 'success', msg: 'User deleted successfully.' });
+      loadUsers();
+    } catch (err) {
+      setToast({ type: 'error', msg: getErrorMessage(err) });
+    }
+  };
+
   if (!hasRole('admin')) {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-soft">
@@ -78,7 +90,7 @@ export function Users() {
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
-              User Management
+              User Management (Delete enabled)
             </h2>
             <p className="mt-1 text-sm text-slate-700">
               Manage user accounts, roles, and access permissions.
@@ -121,7 +133,15 @@ export function Users() {
                         {user.roles.map((role) => (
                           <StatusBadge
                             key={role}
-                            kind={role === 'admin' ? 'error' : role === 'operator' ? 'warning' : 'info'}
+                            kind={
+                              role === 'admin'
+                                ? 'error'
+                                : role === 'operator'
+                                  ? 'warning'
+                                  : role === 'auditor' || role === 'logger'
+                                    ? 'info'
+                                    : 'info'
+                            }
                             label={role}
                           />
                         ))}
@@ -134,7 +154,7 @@ export function Users() {
                       />
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <SecondaryButton
                           type="button"
                           onClick={() => handleToggleStatus(user.id, user.isActive)}
@@ -164,6 +184,13 @@ export function Users() {
                             Make Admin
                           </SecondaryButton>
                         )}
+                        <SecondaryButton
+                          type="button"
+                          onClick={() => handleDeleteUser(user)}
+                          className="text-xs border-red-200 text-red-700 hover:bg-red-50"
+                        >
+                          Delete
+                        </SecondaryButton>
                       </div>
                     </td>
                   </tr>

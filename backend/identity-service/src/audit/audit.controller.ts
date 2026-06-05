@@ -14,12 +14,14 @@ export class AuditController {
   async findAll(
     @Query('actorId') actorId?: string,
     @Query('action') action?: string,
+    @Query('identityId') identityId?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
     return this.auditLogService.findAll({
       actorId,
       action,
+      identityId,
       startDate: startDate ? new Date(startDate) : undefined,
       endDate: endDate ? new Date(endDate) : undefined,
     });

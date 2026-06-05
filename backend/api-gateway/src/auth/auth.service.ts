@@ -293,13 +293,13 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync(payload, {
       secret: this.configService.getOrThrow<string>('JWT_SECRET'),
       // jsonwebtoken accepts string like "15m" but types are strict
-      expiresIn: this.configService.get<string>('JWT_EXPIRATION', '15m') as any,
+      expiresIn: this.configService.get<string>('JWT_EXPIRATION', '12h') as any,
     });
 
     const refreshToken = await this.jwtService.signAsync(payload, {
       secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
       // jsonwebtoken accepts string like "7d" but types are strict
-      expiresIn: this.configService.get<string>('JWT_REFRESH_EXPIRATION', '7d') as any,
+      expiresIn: this.configService.get<string>('JWT_REFRESH_EXPIRATION', '30d') as any,
     });
 
     return { accessToken, refreshToken };

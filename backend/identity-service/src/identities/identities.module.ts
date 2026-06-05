@@ -11,6 +11,7 @@ import { OtpController } from './otp.controller';
 import { AuditModule } from '../audit/audit.module';
 import { CinRegistryController } from './cin-registry.controller';
 import { CinRegistryService } from './cin-registry.service';
+import { MailService } from '../mail/mail.service';
 
 @Module({
   imports: [
@@ -25,7 +26,7 @@ import { CinRegistryService } from './cin-registry.service';
     JwtModule,
   ],
   controllers: [IdentitiesController, OtpController, CinRegistryController],
-  providers: [IdentitiesService, OtpService, CinRegistryService],
+  providers: [IdentitiesService, OtpService, CinRegistryService, MailService],
   exports: [IdentitiesService],
 })
 export class IdentitiesModule {}

@@ -27,8 +27,8 @@ export function Staff() {
           </ResultCard>
         )}
 
-        {(hasRole('auditor') || hasRole('admin')) && (
-          <ResultCard title="Auditor">
+        {(hasRole('auditor') || hasRole('logger') || hasRole('admin')) && (
+          <ResultCard title={hasRole('logger') && !hasRole('auditor') ? 'Logger' : 'Auditor'}>
             <p className="text-sm text-slate-700">
               Control, traceability, compliance, and periodic audits of operations and access.
             </p>

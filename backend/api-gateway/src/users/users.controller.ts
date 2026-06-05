@@ -2,11 +2,13 @@ import {
   Controller,
   Get,
   Patch,
+  Delete,
   Body,
   Param,
   UseGuards,
   HttpCode,
   HttpStatus,
+  NotFoundException,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -69,5 +71,15 @@ export class UsersController {
     @Body('isActive') isActive: boolean,
   ) {
     return this.usersService.updateStatus(id, isActive);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(UserRole.ADMIN)
+  async deleteUser(@Param('id') id: string) {
+    const res = await this.usersService.deleteUserAndRelatedIdentity(id);
+    if (!res.userDeleted) {
+      throw new NotFoundException('User not found');
+    }
   }
 }

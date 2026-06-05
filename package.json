@@ -5,7 +5,9 @@
   "private": true,
   "workspaces": [],
   "scripts": {
-    "dev:services": "concurrently -n gateway,identity,ocr,face,liveness,decision -c white,blue,green,yellow,magenta,cyan \"cd backend/api-gateway && npm run start:dev\" \"cd backend/identity-service && npm run start:dev\" \"cd ai-services/ocr-service && set KMP_DUPLICATE_LIB_OK=TRUE && set PYTHONIOENCODING=utf-8 && python -m uvicorn main:app --reload --port 8003\" \"cd ai-services/face-service && set KMP_DUPLICATE_LIB_OK=TRUE && set PYTHONIOENCODING=utf-8 && python -m uvicorn main:app --reload --port 8004\" \"cd ai-services/liveness-service && python -m uvicorn main:app --reload --port 8005\" \"cd ai-services/decision-engine && python -m uvicorn main:app --reload --port 8000\""
+    "dev:services": "concurrently -n gateway,identity,ocr,face,liveness,decision -c white,blue,green,yellow,magenta,cyan \"cd backend/api-gateway && npm run start:dev\" \"cd backend/identity-service && npm run start:dev\" \"cd ai-services/ocr-service && set KMP_DUPLICATE_LIB_OK=TRUE && set PYTHONIOENCODING=utf-8 && python -m uvicorn main:app --reload --port 8003\" \"cd ai-services/face-service && set KMP_DUPLICATE_LIB_OK=TRUE && set PYTHONIOENCODING=utf-8 && python -m uvicorn main:app --reload --port 8004\" \"cd ai-services/liveness-service && python -m uvicorn main:app --reload --port 8005\" \"cd ai-services/decision-engine && python -m uvicorn main:app --reload --port 8000\"",
+    "docker:dev": "docker compose -p e-hawiya-dev -f docker-compose.yml -f docker-compose.dev.yml --profile dev up --build --remove-orphans identity-service-dev api-gateway-dev face-service-dev liveness-service-dev ocr-service-dev decision-engine-dev frontend-dev",
+    "docker:dev:down": "docker compose -p e-hawiya-dev -f docker-compose.yml -f docker-compose.dev.yml --profile dev down --remove-orphans"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

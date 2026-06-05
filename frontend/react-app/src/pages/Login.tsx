@@ -5,6 +5,33 @@ import { Toast } from '../components/Toast';
 import { followUpLogin, sendOtp, officialLogin, login } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 
+type LoginMode = 'followup' | 'official' | 'staff';
+
+const MODE_TABS: { id: LoginMode; label: string; short: string }[] = [
+  { id: 'followup', label: 'Follow up', short: 'Follow up' },
+  { id: 'official', label: 'Official', short: 'Official' },
+  { id: 'staff', label: 'Staff', short: 'Staff' },
+];
+
+const MODE_COPY: Record<
+  LoginMode,
+  { title: string; description: string }
+> = {
+  followup: {
+    title: 'Follow up on your request',
+    description:
+      'Enter your CIN and phone number. We will send an OTP (demo code: 123456) so you can resume your verification.',
+  },
+  official: {
+    title: 'Official sign in',
+    description: 'Use your Digital Identifier and PIN issued after identity approval.',
+  },
+  staff: {
+    title: 'Staff sign in',
+    description: 'For operators, auditors, and platform administrators.',
+  },
+};
+
 export function Login() {
   const navigate = useNavigate();
   const { isAuthenticated, login: setAuthToken } = useAuth();
@@ -12,7 +39,7 @@ export function Login() {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
-  const [mode, setMode] = useState<'followup' | 'official' | 'staff'>('followup');
+  const [mode, setMode] = useState<LoginMode>('followup');
   const [digitalIdentifier, setDigitalIdentifier] = useState('');
   const [pin, setPin] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
@@ -21,7 +48,6 @@ export function Login() {
   const [submitting, setSubmitting] = useState(false);
   const justNavigatedToVerify = useRef(false);
 
-  // Redirect if already authenticated (except when we just sent user to /verify via follow-up login)
   useEffect(() => {
     if (isAuthenticated && !justNavigatedToVerify.current) {
       navigate('/');
@@ -46,7 +72,7 @@ export function Login() {
           mode === 'followup'
             ? 'Verified. Resuming your request.'
             : mode === 'official'
-              ? 'Logged in.'
+              ? 'Signed in successfully.'
               : 'Signed in. Redirecting…',
       });
       if (mode === 'followup') {
@@ -61,112 +87,95 @@ export function Login() {
       const msg =
         (err as { response?: { status?: number } })?.response?.status === 401
           ? mode === 'followup'
-            ? 'Invalid CIN / phone / OTP.'
+            ? 'Invalid CIN, phone, or OTP.'
             : mode === 'official'
-              ? 'Invalid Digital Identifier / PIN.'
+              ? 'Invalid Digital Identifier or PIN.'
               : 'Invalid email or password.'
           : err instanceof Error
             ? err.message
-            : 'Login failed';
+            : 'Sign in failed';
       setToast({ type: 'error', msg });
     } finally {
       setSubmitting(false);
     }
   };
 
+  const copy = MODE_COPY[mode];
+
   return (
-    <div className="mx-auto flex max-w-md flex-col gap-4">
+    <div className="mx-auto w-full max-w-md">
       {toast && (
         <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />
       )}
-      <section className="rounded-2xl border border-navy/10 bg-white p-5 shadow-soft sm:p-6">
-        <header className="mb-4 space-y-1">
-          <h2 className="text-lg font-semibold text-navy">
-            {mode === 'followup'
-              ? 'Follow up on a digital identity request'
-              : mode === 'official'
-                ? 'Official login'
-                : 'Staff login'}
-          </h2>
-          <p className="text-sm text-slate-600">
-            {mode === 'followup'
-              ? 'Enter your CIN and phone number. We will send you an OTP (mocked as 123456) to resume your request.'
-              : mode === 'official'
-                ? 'Enter your Digital Identifier and PIN.'
-                : 'For operators, auditors, and administrators.'}
-          </p>
+
+      <section className="card-panel">
+        <header className="mb-6 space-y-2 text-center sm:text-left">
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">Secure access</p>
+          <h2 className="text-xl font-semibold text-navy">{copy.title}</h2>
+          <p className="text-sm leading-relaxed text-slate-600">{copy.description}</p>
         </header>
-        <div className="mb-4 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setMode('followup')}
-            className={[
-              'flex-1 rounded-full border px-3 py-2 text-sm font-semibold',
-              mode === 'followup'
-                ? 'border-navy bg-navy text-white'
-                : 'border-slate-300 bg-white text-slate-900',
-            ].join(' ')}
-          >
-            Follow up
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('official')}
-            className={[
-              'flex-1 rounded-full border px-3 py-2 text-sm font-semibold',
-              mode === 'official'
-                ? 'border-navy bg-navy text-white'
-                : 'border-slate-300 bg-white text-slate-900',
-            ].join(' ')}
-          >
-            Official login
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('staff')}
-            className={[
-              'flex-1 rounded-full border px-3 py-2 text-sm font-semibold',
-              mode === 'staff'
-                ? 'border-navy bg-navy text-white'
-                : 'border-slate-300 bg-white text-slate-900',
-            ].join(' ')}
-          >
-            Staff
-          </button>
+
+        <div className="segmented-control mb-6" role="tablist" aria-label="Sign in method">
+          {MODE_TABS.map((tab) => {
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMode(tab.id)}
+                className={[
+                  'segmented-item',
+                  active ? 'segmented-item-active' : 'segmented-item-inactive',
+                ].join(' ')}
+              >
+                <span className="hidden sm:inline">{tab.label}</span>
+                <span className="sm:hidden">{tab.short}</span>
+              </button>
+            );
+          })}
         </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mode === 'followup' ? (
-            <>
-              <div className="space-y-1.5">
-                <label htmlFor="cinNumber" className="text-sm font-medium text-slate-900">CIN number</label>
-                <input
-                  id="cinNumber"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  required
-                  value={cinNumber}
-                  onChange={(e) => setCinNumber(e.target.value.replace(/\\D/g, '').slice(0, 8))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  placeholder="12345678"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="phone" className="text-sm font-medium text-slate-900">Phone number</label>
-                <input
-                  id="phone"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\\D/g, ''))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  placeholder="XXXXXXXX"
-                />
-              </div>
-              <div className="flex flex-wrap gap-2">
+          <div className="min-h-[220px]">
+            {mode === 'followup' ? (
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="cinNumber" className="input-label">
+                    CIN number
+                  </label>
+                  <input
+                    id="cinNumber"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    required
+                    value={cinNumber}
+                    onChange={(e) => setCinNumber(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    className="input-field"
+                    placeholder="12345678"
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="phone" className="input-label">
+                    Phone number
+                  </label>
+                  <input
+                    id="phone"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                    className="input-field"
+                    placeholder="XXXXXXXX"
+                    autoComplete="tel"
+                  />
+                </div>
                 <PrimaryButton
                   type="button"
-                  className="flex-1"
+                  className="w-full"
                   disabled={!phone || submitting}
                   onClick={async () => {
                     setSubmitting(true);
@@ -182,93 +191,106 @@ export function Login() {
                 >
                   {otpSent ? 'Resend OTP' : 'Send OTP'}
                 </PrimaryButton>
+                <div className="space-y-1.5">
+                  <label htmlFor="otp" className="input-label">
+                    One-time code
+                  </label>
+                  <input
+                    id="otp"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    required
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="input-field"
+                    placeholder="123456"
+                    autoComplete="one-time-code"
+                  />
+                  <p className="text-xs text-slate-500">Demo OTP is always 123456.</p>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="otp" className="text-sm font-medium text-slate-900">OTP</label>
-                <input
-                  id="otp"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  required
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\\D/g, '').slice(0, 6))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  placeholder="123456"
-                />
-                <p className="text-xs text-slate-500">Mock OTP is always 123456.</p>
+            ) : mode === 'official' ? (
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="digitalIdentifier" className="input-label">
+                    Digital Identifier
+                  </label>
+                  <input
+                    id="digitalIdentifier"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    required
+                    value={digitalIdentifier}
+                    onChange={(e) =>
+                      setDigitalIdentifier(e.target.value.replace(/\D/g, '').slice(0, 10))
+                    }
+                    className="input-field"
+                    placeholder="9379192690"
+                    autoComplete="username"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="pin" className="input-label">
+                    PIN
+                  </label>
+                  <input
+                    id="pin"
+                    type="password"
+                    inputMode="numeric"
+                    required
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="input-field"
+                    placeholder="••••••"
+                    autoComplete="current-password"
+                  />
+                </div>
               </div>
-            </>
-          ) : mode === 'official' ? (
-            <>
-              <div className="space-y-1.5">
-                <label htmlFor="digitalIdentifier" className="text-sm font-medium text-slate-900">
-                  Digital Identifier
-                </label>
-                <input
-                  id="digitalIdentifier"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  required
-                  value={digitalIdentifier}
-                  onChange={(e) => setDigitalIdentifier(e.target.value.replace(/\\D/g, '').slice(0, 10))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  placeholder="9379192690"
-                />
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="staffEmail" className="input-label">
+                    Work email
+                  </label>
+                  <input
+                    id="staffEmail"
+                    type="email"
+                    required
+                    value={staffEmail}
+                    onChange={(e) => setStaffEmail(e.target.value)}
+                    className="input-field"
+                    placeholder="auditor@ehawiya.tn"
+                    autoComplete="username"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="staffPassword" className="input-label">
+                    Password
+                  </label>
+                  <input
+                    id="staffPassword"
+                    type="password"
+                    required
+                    value={staffPassword}
+                    onChange={(e) => setStaffPassword(e.target.value)}
+                    className="input-field"
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="pin" className="text-sm font-medium text-slate-900">PIN</label>
-                <input
-                  id="pin"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  required
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\\D/g, '').slice(0, 6))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  placeholder="******"
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="space-y-1.5">
-                <label htmlFor="staffEmail" className="text-sm font-medium text-slate-900">
-                  Email
-                </label>
-                <input
-                  id="staffEmail"
-                  type="email"
-                  required
-                  value={staffEmail}
-                  onChange={(e) => setStaffEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  placeholder="auditor@ehawiya.tn"
-                  autoComplete="username"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="staffPassword" className="text-sm font-medium text-slate-900">
-                  Password
-                </label>
-                <input
-                  id="staffPassword"
-                  type="password"
-                  required
-                  value={staffPassword}
-                  onChange={(e) => setStaffPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                />
-              </div>
-            </>
-          )}
+            )}
+          </div>
+
           <PrimaryButton type="submit" className="w-full" disabled={submitting}>
-            {submitting ? 'Working…' : 'Continue'}
+            {submitting ? 'Please wait…' : 'Continue'}
           </PrimaryButton>
         </form>
       </section>
+
+      <p className="mt-4 text-center text-xs text-slate-500">
+        Protected connection. Never share your PIN or OTP with anyone.
+      </p>
     </div>
   );
 }
-

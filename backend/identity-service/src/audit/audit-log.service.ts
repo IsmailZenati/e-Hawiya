@@ -28,18 +28,25 @@ export class AuditLogService {
   async findAll(filters?: {
     actorId?: string;
     action?: string;
+    identityId?: string;
     startDate?: Date;
     endDate?: Date;
   }): Promise<AuditLogDocument[]> {
-    // TODO: Implement filtering logic
     const query = this.auditLogModel.find();
 
     if (filters?.actorId) {
       query.where('actorId').equals(filters.actorId);
     }
 
-    if (filters?.action) {
+    if (filters?.action === 'HTTP_ACCESS') {
+      query.where('action').exists(false);
+      query.where('method').exists(true);
+    } else if (filters?.action) {
       query.where('action').equals(filters.action);
+    }
+
+    if (filters?.identityId) {
+      query.where('details.identityId').equals(filters.identityId);
     }
 
     if (filters?.startDate || filters?.endDate) {

@@ -2,8 +2,9 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { useNavigate } from 'react-router-dom';
 import { getAccessToken, ACCESS_TOKEN_KEY } from '../config';
 import { decodeJWT, JWTPayload, isTokenExpired } from '../utils/jwt';
+import { setAuthExpiredHandler } from '../utils/authEvents';
 
-export type UserRole = 'admin' | 'operator' | 'auditor' | 'user';
+export type UserRole = 'admin' | 'operator' | 'auditor' | 'logger' | 'user';
 
 interface AuthContextType {
   user: JWTPayload | null;
@@ -22,6 +23,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
+  // Auto-logout scheduling (based on JWT exp)
+  useEffect(() => {
+    if (!user?.exp) return;
+    const msUntilExpiry = user.exp * 1000 - Date.now();
+    // Logout 30 seconds early to avoid "expired token" UI flashes.
+    const ms = Math.max(0, msUntilExpiry - 30_000);
+    const id = window.setTimeout(() => {
+      localStorage.removeItem(ACCESS_TOKEN_KEY);
+      setUser(null);
+      navigate('/login');
+    }, ms);
+    return () => window.clearTimeout(id);
+  }, [navigate, user?.exp]);
+
   useEffect(() => {
     // Check for existing token on mount
     const token = getAccessToken();
@@ -36,6 +51,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
   }, []);
+
+  // Register global auth-expired handler (used by API client / interceptors)
+  useEffect(() => {
+    setAuthExpiredHandler(() => {
+      localStorage.removeItem(ACCESS_TOKEN_KEY);
+      setUser(null);
+      navigate('/login');
+    });
+    return () => setAuthExpiredHandler(null);
+  }, [navigate]);
 
   const login = (token: string) => {
     localStorage.setItem(ACCESS_TOKEN_KEY, token);

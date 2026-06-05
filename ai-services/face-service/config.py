@@ -15,7 +15,12 @@ EMBEDDING_DIM = 512
 # --- Similarity ---
 # Cosine similarity threshold for 1:1 verification (match vs no-match).
 # score >= SIMILARITY_THRESHOLD → match: true
-SIMILARITY_THRESHOLD = float(os.getenv("FACE_SIMILARITY_THRESHOLD", "0.5"))
+#
+# Scores come from cosine_similarity in arcface_adapter: raw cosine in [-1,1] is mapped to
+# score = (cos + 1) / 2  → range [0, 1]. Uncorrelated embeddings sit ~0.5; same person is usually >0.72.
+# With real ArcFace, same-person scores are often >0.78; impostors usually <0.65 in (cos+1)/2 space.
+# Tune with FACE_SIMILARITY_THRESHOLD; stub-spherical pairs cluster near ~0.5.
+SIMILARITY_THRESHOLD = float(os.getenv("FACE_SIMILARITY_THRESHOLD", "0.78"))
 
 # --- Paths (for future ArcFace integration) ---
 # TODO: Set via env. Do NOT commit real model paths or weights.

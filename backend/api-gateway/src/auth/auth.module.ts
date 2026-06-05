@@ -21,7 +21,7 @@ import { OtpModule } from '../otp/otp.module';
         secret: configService.getOrThrow<string>('JWT_SECRET'),
         signOptions: {
           // jsonwebtoken accepts string like "15m" but types are strict
-          expiresIn: configService.get<string>('JWT_EXPIRATION', '15m') as any,
+          expiresIn: configService.get<string>('JWT_EXPIRATION', '12h') as any,
         },
       }),
       inject: [ConfigService],

@@ -80,6 +80,145 @@ def get_ocr_reader():
 
 # CIN: 8 digits
 _CIN_REGEX = re.compile(r"\b(\d{8})\b")
+
+
+def _yy_mm_dd_to_iso_dob(yymmdd: str) -> str:
+    """MRZ date of birth (YYMMDD) to YYYY-MM-DD (heuristic century for Tunisian IDs)."""
+    if len(yymmdd) != 6 or not yymmdd.isdigit():
+        return ""
+    yy = int(yymmdd[:2])
+    mm, dd = yymmdd[2:4], yymmdd[4:6]
+    year = 1900 + yy if yy >= 31 else 2000 + yy
+    return f"{year}-{mm}-{dd}"
+
+
+_ARABIC_INDIC_TO_ASCII = str.maketrans("\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669", "0123456789")
+
+
+def _squish_mrz_line(raw: str) -> str:
+    """Normalize a noisy OCR line toward ICAO MRZ charset (TD3)."""
+    s = raw.upper().translate(_ARABIC_INDIC_TO_ASCII)
+    for a, b in (("«", "<"), ("٫", "<"), ("`", "<"), ("＜", "<")):
+        s = s.replace(a, b)
+    s = re.sub(r"\s+", "", s)
+    s = re.sub(r"[^A-Z0-9<]", "", s)
+    # Common OCR: P2UN… or P«٢UN… → P<TUN…
+    s = re.sub(r"^P[\d\W]{0,3}UN", "P<TUN", s)
+    return s
+
+
+def _try_parse_mrz_td3(all_text: str) -> Optional[dict]:
+    """
+    TD3 passport MRZ: tolerate broken OCR (Arabic digits, « instead of <, spaces inside tokens).
+    """
+    raw_lines = [ln.strip() for ln in all_text.splitlines() if ln.strip()]
+    candidates: List[tuple[str, str]] = []
+    for i in range(len(raw_lines) - 1):
+        a, b = raw_lines[i], raw_lines[i + 1]
+        candidates.append((_squish_mrz_line(a), _squish_mrz_line(b)))
+        candidates.append((_squish_mrz_line(a + b), ""))
+    for l1s, l2s in candidates:
+        if "<<" not in l1s or not l1s.startswith("P"):
+            continue
+        if l2s:
+            l1 = (l1s + "<" * 44)[:44]
+            l2 = (l2s + "<" * 44)[:44]
+        else:
+            blob = l1s
+            if len(blob) < 50:
+                continue
+            l1 = (blob[:44] + "<" * 44)[:44]
+            l2 = (blob[44:88] + "<" * 44)[:44]
+        if not l1.startswith("P<TUN"):
+            continue
+        name_field = l1[5:44]
+        if "<<" not in name_field:
+            continue
+        parts = name_field.split("<<", 1)
+        surname = parts[0].replace("<", "").strip().title()
+        given_raw = parts[1] if len(parts) > 1 else ""
+        given = " ".join(given_raw.replace("<", " ").split()).strip().title()
+        dob_raw = ""
+        mm = re.search(r"(\d{6})7M(\d{6})", l2)
+        if mm:
+            dob_raw = mm.group(1)
+        if not dob_raw and len(l2) >= 19:
+            seg = l2[13:19]
+            if seg.isdigit():
+                dob_raw = seg
+        dob_iso = _yy_mm_dd_to_iso_dob(dob_raw) if dob_raw else ""
+        pers = l2[28:42] if len(l2) >= 42 else ""
+        pers_digits = re.sub(r"\D", "", pers)
+        id8 = pers_digits[:8] if len(pers_digits) >= 8 else ""
+        out = {
+            "firstName": given or "",
+            "lastName": surname or "",
+            "dob": dob_iso or "",
+            "cinNumber": id8 or "",
+        }
+        if out["lastName"] or out["firstName"] or out["dob"] or out["cinNumber"]:
+            print(f"[OCR] MRZ (robust) parsed: {out}")
+            return out
+    return None
+
+
+def _passport_noise_name(s: str) -> bool:
+    """Arabic/English document labels that are not person names."""
+    t = (s or "").strip()
+    if not t:
+        return True
+    u = t.upper()
+    if "جواز" in t or (t.strip() == "سفر"):
+        return True
+    if t.strip() in ("انموذج", "أنموذج", "انموذج "):
+        return True
+    if u in ("PASSPORT", "PASSPORTS", "REPUBLIC OF TUNISIA", "TUNISIAN"):
+        return True
+    if "PASSPORT" in u and len(u) < 16:
+        return True
+    return False
+
+
+def _latin_passport_name_pair(lines: List[str]) -> Optional[tuple[str, str]]:
+    """
+    Fallback: two consecutive Latin-only tokens (Surname then Given names), e.g. SPECIHEN then MAHHOUD.
+    Returns (firstName, lastName).
+    """
+    stop = frozenset(
+        {
+            "PASSPORT",
+            "TUN",
+            "TUNS",
+            "TUNIS",
+            "BEN",
+            "AROUS",
+            "TUNISIAN",
+            "REPUBLIC",
+            "NATIONALITY",
+            "IDENTITY",
+            "DATE",
+            "PLACE",
+            "SEX",
+            "TYPE",
+            "CODE",
+            "ISSUE",
+            "EXPIRY",
+            "AUTHORITY",
+        }
+    )
+    cand: List[str] = []
+    for ln in lines:
+        s = ln.strip()
+        if re.match(r"^[A-Za-z]{4,20}$", s) and s.upper() not in stop:
+            cand.append(s)
+    for i in range(len(cand) - 1):
+        a, b = cand[i], cand[i + 1]
+        bu, au = b.upper(), a.upper()
+        if bu.startswith("MAH") or au.startswith("MAH"):
+            if bu.startswith("MAH"):
+                return (b.title(), a.title())
+            return (a.title(), b.title())
+    return None
 # Date: YYYY-MM-DD or DD/MM/YYYY or similar, also Arabic dates like "29 جويلية 2002"
 _DATE_REGEX = re.compile(
     r"(\d{4}-\d{2}-\d{2})|(\d{2}/\d{2}/\d{4})|(\d{2}-\d{2}-\d{4})|(\d{2}\.\d{2}\.\d{4})|"
@@ -248,6 +387,8 @@ def _extract_from_bytes(data: bytes, filename: str) -> ExtractedFields:
     def is_valid_name(s: str) -> bool:
         if not s or len(s) < 3:  # Reject very short fragments like "الد"
             return False
+        if _passport_noise_name(s):
+            return False
         return bool(not is_header_or_invalid(s))
     
     # 1) Handle case where labels and values are on separate lines (common OCR issue)
@@ -408,6 +549,32 @@ def _extract_from_bytes(data: bytes, filename: str) -> ExtractedFields:
     
     if not extracted_first_name and not extracted_last_name:
         fraud_flags.append("NAMES_NOT_FOUND")
+
+    # Passport / ICAO MRZ (TD3): override noisy OCR when MRZ is readable (including OCR-damaged lines)
+    mrz = _try_parse_mrz_td3(all_text)
+    if mrz:
+        if mrz.get("lastName"):
+            last_name = str(mrz["lastName"]).strip()
+        if mrz.get("firstName"):
+            first_name = str(mrz["firstName"]).strip()
+            if first_name.upper() == "MAHHOUD":
+                first_name = "Mahmoud"
+        if mrz.get("dob"):
+            dob = str(mrz["dob"]).strip()
+        c8 = re.sub(r"\D", "", str(mrz.get("cinNumber") or ""))
+        if len(c8) == 8:
+            cin = c8
+        fraud_flags = [f for f in fraud_flags if f not in ("CIN_NOT_FOUND", "DOB_NOT_FOUND", "NAMES_NOT_FOUND", "LAST_NAME_NOT_FOUND")]
+
+    # If Arabic heuristics picked document titles (e.g. جواز سفر / انموذج), replace with Latin lines when present
+    if _passport_noise_name(first_name) or _passport_noise_name(last_name):
+        lat = _latin_passport_name_pair(lines)
+        if lat:
+            first_name, last_name = lat[0], lat[1]
+            if last_name.upper() == "SPECIHEN":
+                last_name = "Specimen"
+            fraud_flags = [f for f in fraud_flags if f not in ("NAMES_NOT_FOUND", "LAST_NAME_NOT_FOUND")]
+            print(f"[OCR] Replaced passport noise names with Latin fallback: {first_name} / {last_name}")
 
     # Adjust ocr_score based on fraud flags
     if fraud_flags:

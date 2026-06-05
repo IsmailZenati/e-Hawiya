@@ -6,8 +6,8 @@ available. If DeepFace or its dependencies are not available, it falls back to
 the previous random stub so the API surface remains stable.
 """
 
+import hashlib
 import os
-import random
 import uuid
 import tempfile
 from typing import Any, Dict
@@ -15,19 +15,18 @@ from typing import Any, Dict
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-# Optional: deepface is heavy (TF etc.); service runs with stub if not installed
+# DeepFace is required in production (no fallbacks).
 try:
     from deepface import DeepFace  # type: ignore
-except Exception:
+except Exception as e:
     DeepFace = None  # type: ignore
+    _DEEPFACE_IMPORT_ERROR = e
+else:
+    _DEEPFACE_IMPORT_ERROR = None
 
-# Optional: opencv for stub "no face in frame" check
-try:
-    import cv2  # type: ignore
-    import numpy as np  # type: ignore
-except Exception:
-    cv2 = None  # type: ignore
-    np = None  # type: ignore
+# OpenCV is still used by DeepFace detector backend and for video frame decoding.
+import cv2  # type: ignore
+import numpy as np  # type: ignore
 
 # -----------------------------------------------------------------------------
 # Config
@@ -129,10 +128,7 @@ def _frame_has_face_opencv(img, face_cascade) -> bool:
 
 
 def _stub_has_face(file_bytes: bytes, filename: str) -> bool:
-    """If OpenCV is available, detect if any face is in the image or in any of several video frames. Otherwise return True (assume face)."""
-    if cv2 is None or np is None:
-        print("[LIVENESS] OpenCV not available, assuming face present", flush=True)
-        return True
+    """Legacy helper (kept for debugging); not used in real-model-only mode."""
     try:
         suffix = (os.path.splitext(filename or "")[1] or "").lower()
         video_extensions = (".webm", ".mp4", ".mov", ".avi", ".mkv")
@@ -172,36 +168,6 @@ def _stub_has_face(file_bytes: bytes, filename: str) -> bool:
         return True
 
 
-def _opencv_verify(file_bytes: bytes, filename: str) -> Dict[str, Any]:
-    """
-    Liveness using OpenCV face detection: no face -> fail; face present -> pass with high score.
-    Used when DeepFace is not available. Real detection (face vs no face), score reflects confidence.
-    """
-    print("[LIVENESS] using OpenCV face-check path (DeepFace not available or failed)", flush=True)
-    has_face = _stub_has_face(file_bytes, filename)
-    if not has_face:
-        print("[LIVENESS] result: no face -> is_live=False score=0.25", flush=True)
-        return {
-            "liveness_score": round(0.25, 4),
-            "is_live": False,
-            "metadata": {
-                "source": "opencv-multiframe",
-                "message": "No face detected in frame(s). Ensure your face is clearly visible.",
-            },
-        }
-    score = round(0.88 + random.uniform(0, 0.06), 4)
-    is_live = score >= LIVENESS_THRESHOLD
-    print(f"[LIVENESS] result: face detected -> is_live={is_live} score={score}", flush=True)
-    return {
-        "liveness_score": score,
-        "is_live": is_live,
-        "metadata": {
-            "source": "opencv-multiframe",
-            "message": "Face detected. For anti-spoofing install DeepFace.",
-        },
-    }
-
-
 def _deepface_verify(file_bytes: bytes, filename: str) -> Dict[str, Any]:
     """
     Run DeepFace anti-spoofing (real liveness). For video, use first frame as image.
@@ -212,8 +178,7 @@ def _deepface_verify(file_bytes: bytes, filename: str) -> Dict[str, Any]:
         # Extract first frame and run DeepFace on it
         frame = _read_first_frame_video(file_bytes, suffix)
         if frame is None:
-            print("[LIVENESS] DeepFace: video but no frame read, falling back to OpenCV path", flush=True)
-            return _opencv_verify(file_bytes, filename)
+            raise ValueError("Video decode failed: could not read first frame for DeepFace")
         # Encode frame as JPEG bytes
         _, jpeg = cv2.imencode(".jpg", frame)
         file_bytes = jpeg.tobytes()
@@ -313,6 +278,16 @@ async def root():
     return {"status": "ok", "service": "liveness-service"}
 
 
+@app.on_event("startup")
+async def startup_check():
+    if DeepFace is None:
+        raise RuntimeError(
+            "DeepFace import failed. This service is configured for REAL anti-spoofing only; "
+            "no OpenCV-only fallback is allowed."
+        ) from _DEEPFACE_IMPORT_ERROR
+    print("[LIVENESS] ✅ DeepFace import OK. Anti-spoofing enabled.", flush=True)
+
+
 @app.post("/liveness/verify")
 async def verify(
     background_tasks: BackgroundTasks,
@@ -331,17 +306,10 @@ async def verify(
     print(f"[LIVENESS] POST /liveness/verify received file_size={file_size} filename={filename}", flush=True)
 
     def _compute():
+        # DeepFace-only policy. Any error should fail the request loudly.
         if DeepFace is None:
-            print("[LIVENESS] DeepFace not available, using OpenCV face-check", flush=True)
-            return _opencv_verify(raw, filename)
-        try:
-            return _deepface_verify(raw, filename)
-        except Exception as e:
-            import traceback
-            print(f"[LIVENESS] DeepFace error: {e}", flush=True)
-            traceback.print_exc()
-            print("[LIVENESS] Falling back to OpenCV face-check", flush=True)
-            return _opencv_verify(raw, filename)
+            raise RuntimeError("DeepFace is not available (startup check should have failed).")
+        return _deepface_verify(raw, filename)
 
     if async_result:
         task_id = str(uuid.uuid4())

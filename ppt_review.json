@@ -1,0 +1,318 @@
+[
+  {
+    "slide": 1,
+    "texts": [
+      "E-Hawiya",
+      "Secure Digital Identity Verification Platform",
+      "End-of-Studies Project · CNI · 2024"
+    ]
+  },
+  {
+    "slide": 2,
+    "texts": [
+      "Host Organization: CNI",
+      "Centre National de l'Informatique",
+      "CNI serves as the national authority for digital infrastructure and trusted identity management. As a strategic pillar of the country's digital transformation agenda, CNI leads the development, deployment, and governance of secure digital services at scale.",
+      "Trusted Identity",
+      "National ID management and authentication",
+      "Secure Services",
+      "End-to-end security for digital transactions",
+      "Digital Transformation",
+      "Modernizing public sector IT systems"
+    ]
+  },
+  {
+    "slide": 3,
+    "texts": [
+      "Why Digital Identity Verification Matters",
+      "Rising Fraud Risk",
+      "Identity fraud is accelerating globally. Manual checks are no longer sufficient to detect sophisticated document forgeries or synthetic identities.",
+      "Remote Onboarding Demand",
+      "Organizations require fully digital onboarding journeys. Physical presence-based verification creates friction and limits accessibility.",
+      "Trust & Compliance",
+      "Regulatory frameworks demand verifiable, auditable identity processes. Establishing digital trust is a prerequisite for secure public services."
+    ]
+  },
+  {
+    "slide": 4,
+    "texts": [
+      "Preliminary Study",
+      "A structured feasibility study was conducted prior to design, covering regulatory requirements, workflow mapping, and AI technology evaluation.",
+      "1",
+      "Workflow Analysis",
+      "Mapped existing onboarding processes and identified bottlenecks in manual identity verification.",
+      "2",
+      "Legal & Security Constraints",
+      "Reviewed applicable data protection laws, privacy regulations, and national identity management standards.",
+      "3",
+      "OCR Feasibility",
+      "Evaluated document reading accuracy, character recognition models, and ID format compatibility across document types.",
+      "4",
+      "Biometric AI",
+      "Assessed face recognition precision, anti-spoofing liveness detection models, and deployment performance benchmarks."
+    ]
+  },
+  {
+    "slide": 5,
+    "texts": [
+      "The Core Challenge",
+      "How can we design an identity verification system that is simultaneously secure, accurate, and scalable — while remaining practical for real-world deployment?",
+      "Problem Statement",
+      "Security Without Compromise",
+      "Verification must resist document fraud, deepfake attacks, and impersonation at every layer.",
+      "Accuracy at Scale",
+      "AI models must maintain high precision across diverse populations, document types, and lighting conditions.",
+      "Operational Feasibility",
+      "The system must integrate within existing infrastructure without prohibitive cost or complexity."
+    ]
+  },
+  {
+    "slide": 6,
+    "texts": [
+      "Existing System Analysis",
+      "Current identity verification workflows rely on manual review and disconnected tools, resulting in a fragmented and inefficient process.",
+      "Decide & File",
+      "Third‑Party Check",
+      "Agent Review",
+      "Submit Docs",
+      "This linear, agent-dependent workflow introduces significant delays, inconsistent outcomes, and poor auditability — making it unsuitable for modern digital service demands."
+    ]
+  },
+  {
+    "slide": 7,
+    "texts": [
+      "Critique of the Existing System",
+      "Manual Dependency",
+      "Every verification step requires human intervention, creating bottlenecks and single points of failure.",
+      "Slow Processing Times",
+      "Average turnaround spans hours to days, incompatible with real-time digital service expectations.",
+      "Inconsistent Outcomes",
+      "Decisions vary by agent, time of day, and workload — undermining reliability and fairness.",
+      "Weak Traceability",
+      "Audit trails are incomplete or paper-based, making compliance reporting and forensic review difficult.",
+      "Limited Scalability",
+      "The system cannot absorb volume spikes without proportional increases in personnel and cost."
+    ]
+  },
+  {
+    "slide": 8,
+    "texts": [
+      "Proposed Solution: E-Hawiya",
+      "AUTOMATED · AUDITABLE · SCALABLE",
+      "E-Hawiya is a modular, AI-driven identity verification platform designed to replace fragmented manual processes with a unified, automated pipeline.",
+      "OCR Engine",
+      "Extracts and validates data from national ID documents",
+      "Face Comparison",
+      "Matches selfie to document photo with AI precision",
+      "Liveness Detection",
+      "Prevents spoofing via real-time anti-deepfake checks",
+      "Decision Engine",
+      "Aggregates signals and delivers a scored verification verdict"
+    ]
+  },
+  {
+    "slide": 9,
+    "texts": [
+      "Development Methodology",
+      "E-Hawiya was built using an iterative and incremental methodology, ensuring continuous validation, early risk detection, and alignment with evolving requirements.",
+      "Analysis",
+      "Requirements gathering, stakeholder interviews, legal review",
+      "Design",
+      "System architecture, data models, UX wireframes, API contracts",
+      "Implementation",
+      "Modular service development with continuous integration pipelines",
+      "Integration & Testing",
+      "End-to-end validation, performance benchmarks, security audits",
+      "Review & Improvement",
+      "Feedback-driven refinement across each development cycle"
+    ]
+  },
+  {
+    "slide": 10,
+    "texts": [
+      "Architecture & Technologies",
+      "Edge & Data",
+      "Frontend, API gateway, PostgreSQL, audit log",
+      "Backend Services",
+      "User, verification, audit microservices",
+      "Core AI Services",
+      "OCR, face compare, liveness detection",
+      "Frontend",
+      "React web app and mobile SDK for end-user onboarding flows",
+      "API Gateway",
+      "Centralized routing, JWT authentication, and rate limiting",
+      "Backend Services",
+      "Decoupled microservices handling users, verification, and audit",
+      "AI Services",
+      "Isolated OCR, face matching, and liveness detection modules",
+      "Audit & Data Layer",
+      "Immutable audit logs with PostgreSQL persistence and encryption"
+    ]
+  },
+  {
+    "slide": 11,
+    "texts": [
+      "Requirements Analysis",
+      "The requirements gathering phase forms the foundation of the E-Hawiya platform. Needs were systematically studied across three dimensions — business, technical, and security — to ensure the platform delivers verified identity outcomes with institutional-grade reliability.",
+      "Business",
+      "Streamlined verification workflows aligned with CNI operational goals",
+      "Technical",
+      "Scalable, maintainable architecture with clean service boundaries",
+      "Security",
+      "Fraud resistance, auditability, and compliance-ready data handling"
+    ]
+  },
+  {
+    "slide": 12,
+    "texts": [
+      "Functional Requirements",
+      "The platform is built around a structured set of capabilities covering the full identity verification lifecycle.",
+      "Secure Authentication",
+      "JWT-based access control for all platform interactions",
+      "Session Management",
+      "Full lifecycle tracking of each verification session",
+      "Document & Media Upload",
+      "Identity documents, selfie, and video submission",
+      "OCR Extraction",
+      "Automated text extraction from identity documents",
+      "Face Comparison & Liveness",
+      "Biometric matching and anti-spoofing detection",
+      "Decision & Audit Trail",
+      "Final verification decision with full history and status tracking"
+    ]
+  },
+  {
+    "slide": 13,
+    "texts": [
+      "Non-Functional Requirements",
+      "Beyond features, the platform must meet rigorous quality standards across seven critical dimensions.",
+      "1",
+      "Security",
+      "End-to-end encryption, role-based access, and threat mitigation",
+      "2",
+      "Performance",
+      "Low-latency response times under realistic load conditions",
+      "3",
+      "Scalability",
+      "Horizontal scaling to handle growing verification volumes",
+      "4",
+      "Reliability",
+      "High availability with graceful error handling and recovery",
+      "5",
+      "Traceability",
+      "Complete audit logs for every action and decision",
+      "6",
+      "Maintainability",
+      "Modular codebase enabling independent updates per service",
+      "7",
+      "Compliance Readiness",
+      "Architecture aligned with applicable regulatory and data standards"
+    ]
+  },
+  {
+    "slide": 14,
+    "texts": [
+      "PHASE 2",
+      "Design",
+      "The design phase translated requirements into a structured, implementable architecture. Key design activities included:",
+      "Domain Modeling",
+      "Core entities, relationships, and bounded contexts defined",
+      "Service Interactions",
+      "Clear contracts between microservices with defined APIs",
+      "Verification Workflow",
+      "End-to-end process flow from submission to final decision",
+      "Separation of Concerns",
+      "Validation logic isolated per service for maintainability"
+    ]
+  },
+  {
+    "slide": 15,
+    "texts": [
+      "Main Diagrams",
+      "Four diagram types were produced to capture the system's structure, behavior, and deployment — each serving a distinct architectural perspective.",
+      "Class / Domain Diagram",
+      "Entities, attributes, and relationships forming the data model",
+      "Sequence Diagram",
+      "Step-by-step message flow between system components",
+      "Use Case Diagram",
+      "User roles and their interactions with platform features",
+      "Deployment / Container Diagram",
+      "Infrastructure layout and inter-service communication"
+    ]
+  },
+  {
+    "slide": 16,
+    "texts": [
+      "Domain / Class Diagram",
+      "The domain model captures the core entities of the identity \nverification platform and their structural relationships, forming the backbone of the data architecture.",
+      "Each verification session aggregates all submitted artifacts\n  documents, selfie, and video \n and produces a traceable decision linked to a full audit log."
+    ]
+  },
+  {
+    "slide": 17,
+    "texts": [
+      "Sequence Diagram",
+      "The sequence diagram illustrates\n\n the end-to-end verification workflow, \nfrom the moment a user submits their \nidentity artifacts to the generation of an\n automated decision.",
+      "Each step is handled by a dedicated \nmicroservice, ensuring clear ownership\n, isolated failure handling, \nand full traceability across the pipeline."
+    ]
+  },
+  {
+    "slide": 18,
+    "texts": [
+      "Use Case Diagram",
+      "The use case diagram illustrates the main interactions between users and the system, highlighting the key functionalities of the identity verification platform and how different actors engage with the verification process.",
+      "Each verification session centralizes all submitted data \n including documents, selfie, and video  and generates a traceable decision supported by a complete audit log."
+    ]
+  },
+  {
+    "slide": 19,
+    "texts": [
+      "Deployment / Container Diagram"
+    ]
+  },
+  {
+    "slide": 20,
+    "texts": [
+      "Demonstration",
+      "The live demonstration walks through the complete user journey on the E-Hawiya platform.",
+      "1",
+      "Authentication",
+      "User registers and logs in via secure JWT-based flow",
+      "2",
+      "Identity Creation",
+      "A new verification session is initiated with basic profile data",
+      "3",
+      "Artifact Upload",
+      "Identity document, selfie, and liveness video are submitted",
+      "4",
+      "Automated Analysis",
+      "OCR, face matching, and liveness detection run automatically",
+      "5",
+      "Decision & Audit",
+      "Verification result displayed with full traceable audit history"
+    ]
+  },
+  {
+    "slide": 21,
+    "texts": [
+      "CONCLUSION",
+      "Current Progress & Conclusion",
+      "Where We Stand",
+      "Completed",
+      "Requirements, design, core microservices, OCR and biometric integration, API gateway",
+      "In Progress",
+      "End-to-end testing, performance tuning, and compliance review",
+      "Remaining",
+      "Final UI polish, deployment pipeline, and documentation handover",
+      "Platform Value",
+      "Faster Verification",
+      "Automated pipeline reduces processing time significantly",
+      "Better Consistency",
+      "Decisions driven by objective AI analysis, not manual review",
+      "Stronger Traceability",
+      "Every action logged and auditable for accountability",
+      "Improved Fraud Resistance",
+      "Liveness detection and biometric matching reduce impersonation risk"
+    ]
+  }
+]

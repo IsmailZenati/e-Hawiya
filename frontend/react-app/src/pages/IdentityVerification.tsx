@@ -58,6 +58,41 @@ const LAST_RUN_KEY = 'ehawiya:lastRun';
 const DIGITAL_ID_KEY = 'ehawiya:digitalIdentifier';
 const VERIFICATION_STATE_KEY = 'ehawiya:verificationState';
 
+function normalizeCin(value: unknown): string {
+  return String(value ?? '').replace(/\D/g, '').slice(0, 8);
+}
+
+function normalizeDob(value: unknown): string {
+  const s = String(value ?? '').trim();
+  // Accept already-ISO; otherwise return best-effort (don't over-parse ambiguous formats)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  return s;
+}
+
+function getDobCinMismatches(
+  extracted: Record<string, unknown> | null,
+  input: { cinNumber: string; dob: string },
+): string[] {
+  if (!extracted) return [];
+  const extractedCin = normalizeCin((extracted as { cinNumber?: unknown }).cinNumber);
+  const extractedDob = normalizeDob((extracted as { dob?: unknown }).dob);
+  const inputCin = normalizeCin(input.cinNumber);
+  const inputDob = normalizeDob(input.dob);
+  const mismatches: string[] = [];
+  if (extractedCin && inputCin && extractedCin !== inputCin) mismatches.push('national ID');
+  if (extractedDob && inputDob && extractedDob !== inputDob) mismatches.push('date of birth');
+  return mismatches;
+}
+
+function isPlaceholderOcr(ocr: Record<string, unknown> | null): boolean {
+  if (!ocr) return true;
+  const first = String((ocr as { firstName?: unknown }).firstName ?? '').trim().toLowerCase();
+  const last = String((ocr as { lastName?: unknown }).lastName ?? '').trim().toLowerCase();
+  const cin = normalizeCin((ocr as { cinNumber?: unknown }).cinNumber);
+  // Defaults currently returned by OCR service when it fails to extract
+  return (first === 'john' && last === 'doe') || cin === '12345678';
+}
+
 type VerificationState = {
   step: number;
   cinNumber: string;
@@ -104,8 +139,10 @@ export function IdentityVerification() {
       // ignore
     }
   }, []);
+  const [documentKind, setDocumentKind] = useState<'cin' | 'passport'>('cin');
   const [cinFileFront, setCinFileFront] = useState<File | null>(null);
   const [cinFileBack, setCinFileBack] = useState<File | null>(null);
+  const [passportFile, setPassportFile] = useState<File | null>(null);
   const [identityId, setIdentityId] = useState<string | null>(null);
   const [identity, setIdentity] = useState<Record<string, unknown> | null>(null);
   const [mobileIdStartDate, setMobileIdStartDate] = useState<string | null>(null);
@@ -123,6 +160,8 @@ export function IdentityVerification() {
   // OCR
   const [ocrResult, setOcrResult] = useState<Record<string, unknown> | null>(null);
   const [ocrValid, setOcrValid] = useState<Record<string, unknown> | null>(null);
+  const [ocrMismatchWarningShown, setOcrMismatchWarningShown] = useState(false);
+  const [ocrValidationMismatches, setOcrValidationMismatches] = useState<string[]>([]);
 
   // Face
   const [faceFile, setFaceFile] = useState<File | null>(null);
@@ -171,32 +210,15 @@ export function IdentityVerification() {
           uploadIdentityArtifact(identityId, 'selfie', file)
             .catch(() => {})
             .finally(() => {
-              // If CIN front exists, run backend face match (keeps technical details server-side)
+              // Run face match in background for operator review; do not surface compare results to the user.
               faceMatch(identityId)
                 .then((m) => {
-                  if (!m) return;
-                  if (m.ok === false) {
-                    setAlert({
-                      type: 'error',
-                      msg:
-                        m.recapture === 'cin-front'
-                          ? 'We couldn’t clearly see the face on your CIN. Please recapture the CIN front photo.'
-                          : 'We couldn’t compare your selfie with your CIN photo. Please retake the selfie.',
-                    });
-                    return;
-                  }
-                  const matchPercent = Number(m.matchPercent ?? 0);
-                  const passed = Boolean(m.passed);
-                  setFaceMatchResult({ matchPercent, passed, message: m.message });
-                  if (!passed) {
-                    setAlert({
-                      type: 'error',
-                      msg:
-                        m.recapture === 'cin-front'
-                          ? 'We couldn’t clearly see the face on your CIN. Please recapture the CIN front photo.'
-                          : 'We couldn’t clearly see your face. Please retake the selfie with good lighting.',
-                    });
-                  }
+                  if (!m?.ok || typeof m.matchPercent !== 'number') return;
+                  setFaceMatchResult({
+                    matchPercent: m.matchPercent,
+                    passed: Boolean(m.passed),
+                    message: m.message,
+                  });
                 })
                 .catch(() => {});
             });
@@ -217,7 +239,7 @@ export function IdentityVerification() {
         });
       })
       .finally(() => setLoading(null));
-  }, [identityId]);
+  }, [identityId, documentKind]);
 
   // Persist verification progress (step + identity/contact + step 3 OCR) so follow-up login can resume
   useEffect(() => {
@@ -273,7 +295,9 @@ export function IdentityVerification() {
             setIdentity(res.identity as Record<string, unknown>);
             if (identityObj.createdAt) setMobileIdStartDate(new Date(identityObj.createdAt).toISOString());
             if (identityObj.digitalIdentifier) setDigitalIdentifier(identityObj.digitalIdentifier);
-            const stepToRestore = Math.min(4, Math.max(2, identityObj.lastStep ?? 2));
+            // IMPORTANT: never restore directly to step 4 (selfie/liveness).
+            // Step 3 (document capture & OCR) must be completed in the current session to avoid "skipping OCR" bugs.
+            const stepToRestore = Math.min(3, Math.max(2, identityObj.lastStep ?? 2));
             setStep(stepToRestore);
             setCinNumber(stateCin);
             setPhoneConfirmed(true);
@@ -312,7 +336,9 @@ export function IdentityVerification() {
     setIdentityId(state.identityId);
     setMobileIdStartDate(state.mobileIdStartDate);
     // Do NOT restore ocrResult: step 3 (CIN capture & OCR) must be done in this session; name comes only from actual OCR.
-    setStep(state.step);
+    // IMPORTANT: never restore directly to step 4 (selfie/liveness).
+    // Step 3 (document capture & OCR) must be completed in the current session to avoid "skipping OCR" bugs.
+    setStep(Math.min(3, state.step));
     if (state.cinNumber && !state.identityId) {
       findIdentityByCin(state.cinNumber).then((res: { exists?: boolean; identity?: Record<string, unknown> }) => {
         if (cancelled || !res.exists || !res.identity) return;
@@ -406,8 +432,9 @@ export function IdentityVerification() {
       let liveness_score = 0.85;
       let faceMatchPercent: number | null = null;
 
-      // Process CIN front (or back if front not available) for OCR (and optional face)
-      const cinFileToProcess = cinFileFront || cinFileBack;
+      // Process CIN (front/back) or single passport data page for OCR (and optional face)
+      const cinFileToProcess =
+        documentKind === 'passport' ? passportFile : cinFileFront || cinFileBack;
       if (cinFileToProcess) {
         const o = (await ocrExtract(cinFileToProcess)) as Record<string, unknown>;
         lastOcr = o;
@@ -431,10 +458,15 @@ export function IdentityVerification() {
         lastOcrValid = v;
         setOcrValid(v);
 
-        // Store CIN images for staff review
+        // Store document images for staff review
         if (id) {
-          const kind = cinFileToProcess === cinFileFront ? 'cin-front' : 'cin-back';
-          uploadIdentityArtifact(id, kind as any, cinFileToProcess).catch(() => {});
+          const kind =
+            documentKind === 'passport'
+              ? 'passport'
+              : cinFileToProcess === cinFileFront
+                ? 'cin-front'
+                : 'cin-back';
+          uploadIdentityArtifact(id, kind, cinFileToProcess).catch(() => {});
         }
       }
       const selfieAlreadyValidated =
@@ -458,16 +490,31 @@ export function IdentityVerification() {
 
       if (livenessResult && typeof (livenessResult as { passed?: boolean }).passed === 'boolean') {
         lastLiv = livenessResult;
-        liveness_score = (livenessResult as { passed?: boolean }).passed ? 0.9 : 0.3;
+        const lr = livenessResult as { passed?: boolean; liveness_score?: number };
+        liveness_score =
+          typeof lr.liveness_score === 'number' && Number.isFinite(lr.liveness_score)
+            ? Math.max(0, Math.min(1, lr.liveness_score))
+            : lr.passed
+              ? 0.9
+              : 0.3;
       } else if (livenessFile) {
-        const l = (await livenessVerify(livenessFile)) as { passed?: boolean; message?: string } & Record<string, unknown>;
+        const l = (await livenessVerify(livenessFile)) as {
+          passed?: boolean;
+          message?: string;
+          liveness_score?: number;
+        } & Record<string, unknown>;
         lastLiv = l;
         setLivenessResult(l);
         const passed = Boolean(l.passed);
-        liveness_score = passed ? 0.9 : 0.3;
+        liveness_score =
+          typeof l.liveness_score === 'number' && Number.isFinite(l.liveness_score)
+            ? Math.max(0, Math.min(1, l.liveness_score))
+            : passed
+              ? 0.9
+              : 0.3;
       }
 
-      // Run backend face match using stored artifacts (CIN front vs selfie)
+      // Run backend face match using stored artifacts (document vs selfie)
       if (faceMatchResult) {
         faceMatchPercent = faceMatchResult.matchPercent;
         face_score = Math.max(0, Math.min(1, faceMatchResult.matchPercent / 100));
@@ -478,16 +525,6 @@ export function IdentityVerification() {
             faceMatchPercent = m.matchPercent;
             face_score = Math.max(0, Math.min(1, m.matchPercent / 100));
             setFaceMatchResult({ matchPercent: m.matchPercent, passed: Boolean(m.passed), message: m.message });
-          } else if (m && m.ok === false) {
-            // Backend indicates recapture needed
-            setAlert({
-              type: 'error',
-              msg:
-                m.recapture === 'cin-front'
-                  ? 'We couldn’t clearly see the face on your CIN. Please recapture the CIN front photo.'
-                  : 'We couldn’t compare your selfie with your CIN photo. Please retake the selfie.',
-            });
-            return;
           }
         } catch {
           // If backend match is unavailable, keep heuristic face_score
@@ -529,8 +566,13 @@ export function IdentityVerification() {
             ocrFieldsValid,
           },
           artifacts: {
-            cinProvided: Boolean(cinFileFront || cinFileBack),
-            cinStored: Boolean(cinFileFront || cinFileBack),
+            cinProvided: Boolean(
+              documentKind === 'passport' ? passportFile : cinFileFront || cinFileBack,
+            ),
+            cinStored: Boolean(
+              documentKind === 'passport' ? passportFile : cinFileFront || cinFileBack,
+            ),
+            documentKind,
             selfieProvided: Boolean(faceFile),
             livenessProvided: Boolean(livenessFile),
           },
@@ -546,13 +588,17 @@ export function IdentityVerification() {
             !ocrPassed ? 'LOW_OCR_SCORE' : null,
             !facePassed ? 'LOW_FACE_SCORE' : null,
             !livenessPassed ? 'LOW_LIVENESS_SCORE' : null,
-            !(cinFileFront || cinFileBack) ? 'MISSING_CIN_IMAGE' : null,
+            !(documentKind === 'passport' ? passportFile : cinFileFront || cinFileBack)
+              ? 'MISSING_ID_DOCUMENT_IMAGE'
+              : null,
             !faceFile ? 'MISSING_SELFIE' : null,
             !livenessFile ? 'MISSING_LIVENESS_VIDEO' : null,
           ].filter(Boolean),
         };
 
-        updateIdentityEvaluation(id, {
+        // Persist scores for admin/operator review. Must complete before navigate — previously
+        // fire-and-forget + empty catch hid 401/403/validation errors and could race navigation.
+        await updateIdentityEvaluation(id, {
           ocrScore: ocr_score,
           faceScore: face_score,
           livenessScore: liveness_score,
@@ -561,7 +607,7 @@ export function IdentityVerification() {
             ...flags,
             rulesVersion: (dec as { rules_version?: unknown }).rules_version,
           },
-        }).catch(() => {});
+        });
       }
 
       let issuedPin: { digitalIdentifier: string; pin: string } | null = null;
@@ -605,8 +651,27 @@ export function IdentityVerification() {
       return otpVerified;
     }
     if (idx === 3) {
-      // Require a successful OCR validation before moving past CIN step
-      return Boolean((ocrValid as { valid?: boolean } | null)?.valid);
+      // Require a successful OCR validation AND a "legit document image" signal.
+      // (Mismatch between user input and OCR is NOT blocking; we only block unreadable/invalid documents.)
+      const valid = Boolean((ocrValid as { valid?: boolean } | null)?.valid);
+      if (!valid) return false;
+      if (!ocrResult) return false;
+      const score = Number((ocrResult as { ocr_score?: unknown }).ocr_score ?? 0);
+      const flags = (ocrResult as { fraudFlags?: unknown }).fraudFlags;
+      const fraudFlags = Array.isArray(flags) ? (flags as unknown[]).map(String) : [];
+      const blockingFlags = [
+        'NO_TEXT_DETECTED',
+        'OCR_PROCESSING_ERROR',
+        'DOB_NOT_FOUND',
+        'NAMES_NOT_FOUND',
+        ...(documentKind === 'cin' ? ['CIN_NOT_FOUND'] : []),
+      ];
+      const blockingFraud = fraudFlags.some((f) => blockingFlags.includes(f));
+      // Score threshold: tuned to be permissive but still reject blank/random images.
+      if (!Number.isFinite(score) || score < 0.4) return false;
+      if (blockingFraud) return false;
+      if (isPlaceholderOcr(ocrResult)) return false;
+      return true;
     }
     return true;
   };
@@ -839,7 +904,7 @@ export function IdentityVerification() {
         steps={[
           { id: 'identity', label: 'Identity & contact' },
           { id: 'otp', label: 'Phone verification' },
-          { id: 'cin', label: 'CIN capture & OCR' },
+          { id: 'document', label: 'Document & OCR' },
           { id: 'selfie-liveness', label: 'Selfie & liveness' },
         ]}
       />
@@ -1124,84 +1189,160 @@ export function IdentityVerification() {
 
       {step === 3 && (
         <StepCard
-          title="3. CIN capture & OCR"
-          subtitle="Upload or capture photos of both sides of your CIN. Make sure the document is sharp, well lit, and fully visible."
+          title="3. Document capture & OCR"
+          subtitle="Choose your Tunisian national ID (CIN) or passport. Upload or take a photo — the image must be sharp, well lit, and fully visible."
         >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-3">
+          <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDocumentKind('cin');
+                setPassportFile(null);
+                setOcrResult(null);
+                setOcrValid(null);
+              }}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                documentKind === 'cin'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              CIN (front & back)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDocumentKind('passport');
+                setCinFileFront(null);
+                setCinFileBack(null);
+                setOcrResult(null);
+                setOcrValid(null);
+              }}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                documentKind === 'passport'
+                  ? 'bg-brand text-white shadow-sm'
+                  : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Passport (data page)
+            </button>
+          </div>
+
+          {documentKind === 'cin' ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-3">
+                <FileUpload
+                  id="cin-front-upload"
+                  label="CIN (front)"
+                  accept="image/*,.pdf"
+                  description="Upload the front side of your CIN."
+                  onChange={(file) => {
+                    setCinFileFront(file);
+                    if (file && identityId) uploadIdentityArtifact(identityId, 'cin-front', file).catch(() => {});
+                  }}
+                />
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <p className="text-xs font-medium text-slate-900">Or take a photo</p>
+                  <div className="mt-2">
+                    <CameraCapture
+                      id="cin-front-camera"
+                      label="Use camera (rear)"
+                      instructions="Place your CIN inside the frame, then capture."
+                      facingMode="environment"
+                      liveTitle="Capture CIN (front)"
+                      showFrame
+                      guidanceLines={[
+                        'Place your CIN inside the frame',
+                        'Make sure the image is sharp and well lit',
+                        'Avoid glare and shadows',
+                      ]}
+                      onCapture={(file) => {
+                        setCinFileFront(file);
+                        if (identityId) uploadIdentityArtifact(identityId, 'cin-front', file).catch(() => {});
+                      }}
+                    />
+                  </div>
+                  {cinFileFront && (
+                    <p className="mt-2 text-xs text-emerald-700">Front image ready.</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <FileUpload
+                  id="cin-back-upload"
+                  label="CIN (back)"
+                  accept="image/*,.pdf"
+                  description="Upload the back side of your CIN."
+                  onChange={(file) => {
+                    setCinFileBack(file);
+                    if (file && identityId) uploadIdentityArtifact(identityId, 'cin-back', file).catch(() => {});
+                  }}
+                />
+                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                  <p className="text-xs font-medium text-slate-900">Or take a photo</p>
+                  <div className="mt-2">
+                    <CameraCapture
+                      id="cin-back-camera"
+                      label="Use camera (rear)"
+                      instructions="Place your CIN inside the frame, then capture."
+                      facingMode="environment"
+                      liveTitle="Capture CIN (back)"
+                      showFrame
+                      guidanceLines={[
+                        'Place your CIN inside the frame',
+                        'Make sure the image is sharp and well lit',
+                        'Avoid glare and shadows',
+                      ]}
+                      onCapture={(file) => {
+                        setCinFileBack(file);
+                        if (identityId) uploadIdentityArtifact(identityId, 'cin-back', file).catch(() => {});
+                      }}
+                    />
+                  </div>
+                  {cinFileBack && <p className="mt-2 text-xs text-emerald-700">Back image ready.</p>}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-lg space-y-3">
               <FileUpload
-                id="cin-front-upload"
-                label="CIN (front)"
+                id="passport-upload"
+                label="Passport (data page)"
                 accept="image/*,.pdf"
-                description="Upload the front side of your CIN."
+                description="One photo of the passport page with your photo and personal details (include MRZ strip if possible)."
                 onChange={(file) => {
-                  setCinFileFront(file);
-                  if (file && identityId) uploadIdentityArtifact(identityId, 'cin-front', file).catch(() => {});
+                  setPassportFile(file);
+                  if (file && identityId) uploadIdentityArtifact(identityId, 'passport', file).catch(() => {});
                 }}
               />
               <div className="rounded-xl border border-slate-200 bg-white p-3">
                 <p className="text-xs font-medium text-slate-900">Or take a photo</p>
                 <div className="mt-2">
                   <CameraCapture
-                    id="cin-front-camera"
+                    id="passport-camera"
                     label="Use camera (rear)"
-                    instructions="Place your CIN inside the frame, then capture."
+                    instructions="Lay the passport flat; capture the full data page."
                     facingMode="environment"
-                    liveTitle="Capture CIN (front)"
+                    liveTitle="Capture passport"
                     showFrame
                     guidanceLines={[
-                      'Place your CIN inside the frame',
-                      'Make sure the image is sharp and well lit',
-                      'Avoid glare and shadows',
+                      'Include the photo and the machine-readable zone (bottom lines)',
+                      'Avoid glare on the laminate',
+                      'Keep the page sharp and well lit',
                     ]}
                     onCapture={(file) => {
-                      setCinFileFront(file);
-                      if (identityId) uploadIdentityArtifact(identityId, 'cin-front', file).catch(() => {});
+                      setPassportFile(file);
+                      if (identityId) uploadIdentityArtifact(identityId, 'passport', file).catch(() => {});
                     }}
                   />
                 </div>
-                {cinFileFront && (
-                  <p className="mt-2 text-xs text-emerald-700">Front image ready.</p>
+                {passportFile && (
+                  <p className="mt-2 text-xs text-emerald-700">Passport image ready.</p>
                 )}
               </div>
             </div>
-
-            <div className="space-y-3">
-              <FileUpload
-                id="cin-back-upload"
-                label="CIN (back)"
-                accept="image/*,.pdf"
-                description="Upload the back side of your CIN."
-                onChange={(file) => {
-                  setCinFileBack(file);
-                  if (file && identityId) uploadIdentityArtifact(identityId, 'cin-back', file).catch(() => {});
-                }}
-              />
-              <div className="rounded-xl border border-slate-200 bg-white p-3">
-                <p className="text-xs font-medium text-slate-900">Or take a photo</p>
-                <div className="mt-2">
-                  <CameraCapture
-                    id="cin-back-camera"
-                    label="Use camera (rear)"
-                    instructions="Place your CIN inside the frame, then capture."
-                    facingMode="environment"
-                    liveTitle="Capture CIN (back)"
-                    showFrame
-                    guidanceLines={[
-                      'Place your CIN inside the frame',
-                      'Make sure the image is sharp and well lit',
-                      'Avoid glare and shadows',
-                    ]}
-                    onCapture={(file) => {
-                      setCinFileBack(file);
-                      if (identityId) uploadIdentityArtifact(identityId, 'cin-back', file).catch(() => {});
-                    }}
-                  />
-                </div>
-                {cinFileBack && <p className="mt-2 text-xs text-emerald-700">Back image ready.</p>}
-              </div>
-            </div>
-          </div>
+          )}
           <p className="mt-2 text-xs text-slate-600">
             Use test images only. Do not upload real IDs.
           </p>
@@ -1215,13 +1356,28 @@ export function IdentityVerification() {
             <div className="flex flex-wrap gap-2">
               <SecondaryButton
                 type="button"
-                disabled={loading !== null || !(cinFileFront || cinFileBack)}
+                disabled={
+                  loading !== null ||
+                  !(documentKind === 'passport' ? passportFile : cinFileFront || cinFileBack)
+                }
                 onClick={() => {
-                  const fileToProcess = cinFileFront || cinFileBack;
+                  const fileToProcess =
+                    documentKind === 'passport' ? passportFile : cinFileFront || cinFileBack;
                   if (fileToProcess) {
                     handle('ocrExtract', () => ocrExtract(fileToProcess), (d) => {
                       const data = d as Record<string, unknown>;
                       setOcrResult(data);
+                      // Non-blocking mismatch warning right after extraction (shown once per session).
+                      if (!ocrMismatchWarningShown) {
+                        const mismatches = getDobCinMismatches(data, { cinNumber, dob });
+                        if (mismatches.length > 0) {
+                          setOcrMismatchWarningShown(true);
+                          setAlert({
+                            type: 'info',
+                            msg: `Heads up: the ${mismatches.join(' and ')} on your document does not match what you entered. You can continue, but please double-check your information.`,
+                          });
+                        }
+                      }
                       if (identityId) {
                         const first = String((data as { firstName?: string }).firstName ?? '').trim();
                         const last = String((data as { lastName?: string }).lastName ?? '').trim();
@@ -1232,13 +1388,23 @@ export function IdentityVerification() {
                           }).catch(() => {});
                         }
                       }
-                      setAlert({ type: 'success', msg: 'CIN uploaded successfully.' });
+                      // Only show success toast if we didn't just show a mismatch warning.
+                      setAlert((prev) =>
+                        prev?.type === 'info'
+                          ? prev
+                          : {
+                              type: 'success',
+                              msg: documentKind === 'passport' ? 'Passport image processed.' : 'CIN uploaded successfully.',
+                            },
+                      );
                       if (identityId) {
-                        uploadIdentityArtifact(
-                          identityId,
-                          fileToProcess === cinFileFront ? 'cin-front' : 'cin-back',
-                          fileToProcess,
-                        ).catch(() => {});
+                        const kind =
+                          documentKind === 'passport'
+                            ? 'passport'
+                            : fileToProcess === cinFileFront
+                              ? 'cin-front'
+                              : 'cin-back';
+                        uploadIdentityArtifact(identityId, kind, fileToProcess).catch(() => {});
                       }
                     });
                   }
@@ -1250,29 +1416,73 @@ export function IdentityVerification() {
                 type="button"
                 disabled={loading !== null}
                 onClick={() => {
+                  const ocrSnapshot = ocrResult ? ({ ...ocrResult } as Record<string, unknown>) : null;
                   handle(
                     'ocrValidate',
                     () =>
                       ocrValidate({
                         firstName: String(
-                          (ocrResult as { firstName?: string })?.firstName ?? firstName,
+                          (ocrSnapshot as { firstName?: string } | null)?.firstName ?? firstName,
                         ).trim(),
                         lastName: String(
-                          (ocrResult as { lastName?: string })?.lastName ?? lastName,
+                          (ocrSnapshot as { lastName?: string } | null)?.lastName ?? lastName,
                         ).trim(),
-                        dob: String((ocrResult as { dob?: string })?.dob ?? dob).trim(),
+                        dob: String((ocrSnapshot as { dob?: string } | null)?.dob ?? dob).trim(),
                         cinNumber: String(
-                          (ocrResult as { cinNumber?: string })?.cinNumber ?? cinNumber,
+                          (ocrSnapshot as { cinNumber?: string } | null)?.cinNumber ?? cinNumber,
                         ).trim(),
                       }),
                     (d) => {
                       setOcrValid(d as Record<string, unknown>);
                       const valid = (d as { valid?: boolean }).valid ?? false;
+                      const mismatches = getDobCinMismatches(ocrSnapshot, { cinNumber, dob });
+                      setOcrValidationMismatches(mismatches);
+
+                      // 1) Non-blocking mismatch warning (CIN/DOB compared to step-1 user input)
+                      // Show at most once per session to avoid toast spam.
+                      if (valid && ocrSnapshot && !ocrMismatchWarningShown) {
+                        if (mismatches.length > 0) {
+                          setOcrMismatchWarningShown(true);
+                          setAlert({
+                            type: 'info',
+                            msg: `Heads up: the ${mismatches.join(' and ')} on your document does not match what you entered. You can continue, but please double-check your information.`,
+                          });
+                          return;
+                        }
+                      }
+
+                      // 2) Blocking "legit document image" message (keeps step locked until fixed)
+                      if (valid) {
+                        const score = Number((ocrSnapshot as { ocr_score?: unknown } | null)?.ocr_score ?? 0);
+                        const flags = (ocrSnapshot as { fraudFlags?: unknown } | null)?.fraudFlags;
+                        const fraudFlags = Array.isArray(flags) ? (flags as unknown[]).map(String) : [];
+                        const blockingFlags = [
+                          'NO_TEXT_DETECTED',
+                          'OCR_PROCESSING_ERROR',
+                          'DOB_NOT_FOUND',
+                          'NAMES_NOT_FOUND',
+                          ...(documentKind === 'cin' ? ['CIN_NOT_FOUND'] : []),
+                        ];
+                        const blockingFraud = fraudFlags.some((f) => blockingFlags.includes(f));
+                        const legit = Boolean(
+                          ocrSnapshot &&
+                            Number.isFinite(score) &&
+                            score >= 0.4 &&
+                            !blockingFraud &&
+                            !isPlaceholderOcr(ocrSnapshot),
+                        );
+                        setAlert({
+                          type: legit ? 'success' : 'error',
+                          msg: legit
+                            ? 'Document looks good.'
+                            : `This doesn’t look like a valid ${documentKind === 'passport' ? 'passport data page' : 'CIN'} image. Please upload a clear photo of the correct document (well lit, sharp, fully visible).`,
+                        });
+                        return;
+                      }
+
                       setAlert({
-                        type: valid ? 'success' : 'error',
-                        msg: valid
-                          ? 'Document looks good.'
-                          : "We couldn’t read your document clearly. Please make sure it’s well lit and fully visible, then try again.",
+                        type: 'error',
+                        msg: "We couldn’t read your document clearly. Please make sure it’s well lit and fully visible, then try again.",
                       });
                     },
                   );
@@ -1299,9 +1509,15 @@ export function IdentityVerification() {
                     {String((ocrResult as { dob?: string }).dob ?? '—')}
                   </p>
                   <p>
-                    <span className="text-slate-500">CIN:</span>{' '}
+                    <span className="text-slate-500">National ID (8 digits):</span>{' '}
                     {String((ocrResult as { cinNumber?: string }).cinNumber ?? '—')}
                   </p>
+                  {documentKind === 'passport' && (
+                    <p className="text-[11px] text-slate-500">
+                      This should match the CIN you entered in step 1 (also printed on the passport as identity number when
+                      applicable).
+                    </p>
+                  )}
                   {/* Technical scores and flags are not shown in the user UI */}
                 </div>
               ) : (
@@ -1313,14 +1529,30 @@ export function IdentityVerification() {
                 Document check
               </p>
               <p className="mb-1.5 text-[11px] text-slate-500">
-                We quickly check that your CIN details are readable. If not, you may be asked to try again.
+                We quickly check that names, date of birth, and your 8-digit national ID are readable. If not, you may be
+                asked to try again.
               </p>
               {ocrValid ? (
-                <p>
-                  {(ocrValid as { valid?: boolean }).valid
-                    ? 'Your document looks good.'
-                    : "We couldn’t read your document clearly. Please make sure it’s well lit and fully visible, then try again."}
-                </p>
+                <div className="space-y-1">
+                  <p>
+                    {(ocrValid as { valid?: boolean }).valid
+                      ? 'Your document looks good.'
+                      : "We couldn’t read your document clearly. Please make sure it’s well lit and fully visible, then try again."}
+                  </p>
+                  {(() => {
+                    // Show mismatch note whenever we detected it after "Validate fields".
+                    // Not blocking: user can continue as long as the document is readable/valid.
+                    if (ocrValidationMismatches.length > 0) {
+                      return (
+                        <p className="text-[11px] text-amber-700">
+                          Note: OCR extracted {ocrValidationMismatches.join(' and ')} that does not match what you entered in step 1.
+                          You can still continue, but please double-check your details.
+                        </p>
+                      );
+                    }
+                    return null;
+                  })()}
+                </div>
               ) : (
                 <p className="text-slate-600">Validation has not been run yet.</p>
               )}
@@ -1329,7 +1561,7 @@ export function IdentityVerification() {
           <div className="flex justify-end pt-2">
             <PrimaryButton
               type="button"
-              disabled={!((ocrValid as { valid?: boolean } | null)?.valid)}
+              disabled={!canGoNextFromStep(3)}
               onClick={goNext}
             >
               Continue
@@ -1373,7 +1605,7 @@ export function IdentityVerification() {
                 </p>
               )}
               {(loading === 'faceEmbed' || (faceResult as { pending?: boolean })?.pending) ? (
-                <p className="text-slate-600 text-xs">Verifying… This will only take a few seconds.</p>
+                <p className="text-slate-600 text-xs">Processing your selfie… This will only take a few seconds.</p>
               ) : faceResult && !(faceResult as { pending?: boolean })?.pending ? (
                 <div className="space-y-1 text-xs">
                   {(faceResult as { error?: boolean }).error ? (
@@ -1392,17 +1624,6 @@ export function IdentityVerification() {
                 <p className="text-slate-600 text-xs">No selfie captured yet.</p>
               )}
             </div>
-
-            {faceMatchResult && (
-              <div className="rounded-xl border border-slate-300 bg-slate-50 p-3">
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">Face match</p>
-                <p className="text-xs text-slate-700">
-                  {faceMatchResult.passed
-                    ? `Matched (${faceMatchResult.matchPercent}%).`
-                    : `Not matched (${faceMatchResult.matchPercent}%). Please retake your selfie or recapture the CIN front photo.`}
-                </p>
-              </div>
-            )}
           </div>
 
           {/* Liveness */}
@@ -1421,9 +1642,19 @@ export function IdentityVerification() {
                       uploadIdentityArtifact(identityId, 'liveness-video', file).catch(() => {});
                     }
                     await handle('liveness', () => livenessVerify(file), (d) => {
-                      const result = d as { passed?: boolean; message?: string } & Record<string, unknown>;
+                      const result = d as {
+                        passed?: boolean;
+                        message?: string;
+                        liveness_score?: number;
+                        metadata?: unknown;
+                      } & Record<string, unknown>;
                       const passed = Boolean(result.passed);
-                      setLivenessResult({ passed });
+                      setLivenessResult({
+                        passed,
+                        liveness_score: result.liveness_score,
+                        message: result.message,
+                        metadata: result.metadata,
+                      });
                       setAlert(
                         passed
                           ? { type: 'success', msg: 'Liveness check completed.' }

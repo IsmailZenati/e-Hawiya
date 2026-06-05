@@ -1,6 +1,11 @@
-fastapi>=0.115.0
-uvicorn[standard]>=0.32.0
-python-multipart>=0.0.9
-easyocr>=1.7.0
-pillow>=10.0.0
-numpy>=1.24.0
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
+python-multipart==0.0.9
+# EasyOCR currently works best with NumPy <2 in many Docker builds
+numpy>=1.24.0,<2.0.0
+pillow>=10.0.0,<11.0.0
+# Pin CPU-only PyTorch before EasyOCR so pip does not pull CUDA torch + NVIDIA wheels.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.2.2+cpu
+torchvision==0.17.2+cpu
+easyocr==1.7.1

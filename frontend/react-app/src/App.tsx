@@ -23,7 +23,7 @@ export default function App() {
         <Route
           path="/staff"
           element={
-            <ProtectedRoute requiredRoles={['admin', 'operator', 'auditor']}>
+            <ProtectedRoute requiredRoles={['admin', 'operator', 'auditor', 'logger']}>
               <Staff />
             </ProtectedRoute>
           }
@@ -47,7 +47,7 @@ export default function App() {
         <Route
           path="/staff/audit"
           element={
-            <ProtectedRoute requiredRoles={['admin', 'auditor']}>
+            <ProtectedRoute requiredRoles={['admin', 'auditor', 'logger']}>
               <Audit />
             </ProtectedRoute>
           }

@@ -1,0 +1,198 @@
+name: e-hawiya
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  mongodb:
+    image: mongo:7.0
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"db.adminCommand('ping').ok\" | grep 1 >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+
+  identity-service:
+    build:
+      context: ./backend/identity-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PORT: "3001"
+      MONGO_URI: "mongodb://mongodb:27017/digital-identity-platform"
+      FACE_SERVICE_URL: "http://face-service:8004"
+      # Must match api-gateway JWT_SECRET — staff routes verify the same access token
+      JWT_SECRET: "${JWT_SECRET:-change-me}"
+      # Applicant notification emails (Gmail: use an App Password, not your normal password)
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_SECURE: "${SMTP_SECURE:-false}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    ports:
+      - "3001:3001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:3001',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+
+  api-gateway:
+    build:
+      context: ./backend/api-gateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PORT: "3000"
+      MONGO_URI: "mongodb://mongodb:27017/digital-identity-platform"
+      IDENTITY_SERVICE_URL: "http://identity-service:3001"
+      FACE_SERVICE_URL: "http://face-service:8004"
+      LIVENESS_SERVICE_URL: "http://liveness-service:8005"
+
+      # Required auth secrets (override via your own .env)
+      JWT_SECRET: "${JWT_SECRET:-change-me}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:-change-me-too}"
+      JWT_EXPIRATION: "${JWT_EXPIRATION:-15m}"
+      JWT_REFRESH_EXPIRATION: "${JWT_REFRESH_EXPIRATION:-7d}"
+      BCRYPT_ROUNDS: "${BCRYPT_ROUNDS:-10}"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      identity-service:
+        condition: service_healthy
+      face-service:
+        condition: service_healthy
+      liveness-service:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://localhost:3000',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+
+  decision-engine:
+    build:
+      context: ./ai-services/decision-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PORT: "8000"
+      LIVENESS_SERVICE_URL: "http://liveness-service:8005"
+    depends_on:
+      liveness-service:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://localhost:8000/', timeout=3); sys.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+
+  ocr-service:
+    build:
+      context: ./ai-services/ocr-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PORT: "8003"
+    volumes:
+      - easyocr_models:/home/appuser/.EasyOCR
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://localhost:8003/', timeout=3); sys.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+
+  face-service:
+    build:
+      context: ./ai-services/face-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PORT: "8004"
+    volumes:
+      - insightface_models:/home/appuser/.insightface
+    ports:
+      - "8004:8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://localhost:8004/', timeout=3); sys.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+
+  liveness-service:
+    build:
+      context: ./ai-services/liveness-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PORT: "8005"
+      LIVENESS_THRESHOLD: "${LIVENESS_THRESHOLD:-0.5}"
+    volumes:
+      - deepface_models:/home/appuser/.deepface
+      - keras_cache:/home/appuser/.keras
+      - py_cache:/home/appuser/.cache
+    ports:
+      - "8005:8005"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://localhost:8005/', timeout=3); sys.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 20
+
+  frontend:
+    build:
+      context: ./frontend/react-app
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "8080:8080"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
+  easyocr_models:
+  insightface_models:
+  deepface_models:
+  keras_cache:
+  py_cache:
+

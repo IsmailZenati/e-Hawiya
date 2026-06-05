@@ -4,5 +4,13 @@ python-multipart>=0.0.9
 
 # Anti-spoofing: deepface for real AI; opencv for stub "no face in frame" check
 deepface>=0.0.90
+# DeepFace depends on TensorFlow/Keras; install explicitly so import works in the container.
+tensorflow-cpu>=2.16.1
+tf-keras>=2.16.0
+# DeepFace anti-spoofing (FasNet) requires torch. Use CPU-only wheels to avoid downloading CUDA toolkits.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.2.2+cpu
 opencv-python-headless>=4.5.0
-numpy>=1.22.0
+# NumPy 2.x can break binary ML wheels at runtime (torch.from_numpy => "Numpy is not available").
+# Keep it on NumPy 1.x for stability.
+numpy>=1.24.0,<2.0.0

@@ -10,6 +10,7 @@ export enum UserRole {
   ADMIN = 'admin',
   OPERATOR = 'operator',
   AUDITOR = 'auditor',
+  LOGGER = 'logger',
   USER = 'user',
 }
 

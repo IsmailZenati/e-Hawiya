@@ -1,7 +1,7 @@
 # Face Service (ArcFace-ready)
 
 FastAPI microservice for face embedding extraction and **1:1 verification** (compare two embeddings).  
-Stub only: deterministic fake embeddings; no model weights. Ready to plug in ArcFace (ONNX/PyTorch).
+Without **InsightFace** installed, the service uses OpenCV for “face present?” and a **deterministic stub embedding** (hash-seeded Gaussian on the unit sphere). Stub scores are **not identity-grade**—install InsightFace + `buffalo_l` weights for real 1:1 checks.
 
 ---
 
@@ -47,7 +47,7 @@ curl -X POST "http://localhost:8004/face/embed?force_face_detected=false" -F "fi
 }
 ```
 
-`match = (score >= threshold)`. Threshold is set in `config.py` / `FACE_SIMILARITY_THRESHOLD`.
+`match = (score >= threshold)`. Threshold: `config.py` / `FACE_SIMILARITY_THRESHOLD` (default **0.78**). Scores use `(cos+1)/2`; unrelated **stub** pairs cluster near **~0.5**; real ArcFace same-person is usually higher.
 
 **cURL:**
 

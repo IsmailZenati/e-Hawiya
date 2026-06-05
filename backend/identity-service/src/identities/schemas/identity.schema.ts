@@ -65,6 +65,10 @@ export class Identity {
   @Prop()
   cinBackPath?: string;
 
+  /** Passport data page (single image); used for OCR + face match when CIN front is not used */
+  @Prop()
+  passportPath?: string;
+
   @Prop()
   selfiePath?: string;
 
