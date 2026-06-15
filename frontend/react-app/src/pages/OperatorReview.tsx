@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react';
-import { listIdentities, updateIdentityStatus, getErrorMessage } from '../api';
+import {
+  approveDeletionRequest,
+  denyDeletionRequest,
+  listIdentities,
+  updateIdentityStatus,
+  getErrorMessage,
+} from '../api';
 import { ResultCard } from '../components/ResultCard';
 import { Toast } from '../components/Toast';
 import { SecondaryButton } from '../components/Buttons';
+import { RejectCaseModal } from '../components/RejectCaseModal';
+import { StaffWorkspaceLink } from '../components/StaffWorkspaceLink';
 import { Link } from 'react-router-dom';
+
+type QueueMode = 'MANUAL_REVIEW' | 'PENDING' | 'DELETION_REQUESTS';
 
 type IdentityRow = {
   _id?: string;
@@ -17,6 +27,12 @@ type IdentityRow = {
   faceScore?: number;
   livenessScore?: number;
   decision?: string;
+  deletionRequest?: {
+    reason?: string;
+    message?: string;
+    requestedAt?: string;
+    status?: string;
+  };
 };
 
 function summarizeCase(r: IdentityRow): { label: string; kind: 'good' | 'warn' | 'bad' | 'info' } {
@@ -50,17 +66,32 @@ function SummaryBadge({ label, kind }: { label: string; kind: 'good' | 'warn' | 
   );
 }
 
+function formatDate(value?: string): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString();
+}
+
+function queueButtonClass(active: boolean): string {
+  return ['text-xs', active ? 'ring-2 ring-brand ring-offset-1' : ''].filter(Boolean).join(' ');
+}
+
 export function OperatorReview() {
   const [rows, setRows] = useState<IdentityRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
-  const [activeStatus, setActiveStatus] = useState<'MANUAL_REVIEW' | 'PENDING'>('MANUAL_REVIEW');
+  const [activeQueue, setActiveQueue] = useState<QueueMode>('MANUAL_REVIEW');
+  const [rejectTarget, setRejectTarget] = useState<IdentityRow | null>(null);
+  const [rejectSubmitting, setRejectSubmitting] = useState(false);
 
   const load = async () => {
     setLoading(true);
     setToast(null);
     try {
-      const data = await listIdentities({ status: activeStatus, limit: 50 });
+      const data =
+        activeQueue === 'DELETION_REQUESTS'
+          ? await listIdentities({ deletionPending: true, limit: 50 })
+          : await listIdentities({ status: activeQueue, limit: 50 });
       setRows((data ?? []) as IdentityRow[]);
     } catch (e) {
       setToast({ type: 'error', msg: getErrorMessage(e) });
@@ -72,7 +103,7 @@ export function OperatorReview() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeStatus]);
+  }, [activeQueue]);
 
   const doApprove = async (row: IdentityRow) => {
     const id = String(row.id ?? row._id ?? '');
@@ -90,16 +121,37 @@ export function OperatorReview() {
     }
   };
 
-  const doReject = async (row: IdentityRow) => {
+  const confirmReject = async (reason: string) => {
+    if (!rejectTarget) return;
+    const id = String(rejectTarget.id ?? rejectTarget._id ?? '');
+    if (!id) return;
+    setRejectSubmitting(true);
+    setToast(null);
+    try {
+      await updateIdentityStatus(id, { status: 'REJECTED_AFTER_REVIEW', reason });
+      setToast({ type: 'success', msg: 'Case rejected.' });
+      setRejectTarget(null);
+      await load();
+    } catch (e) {
+      setToast({ type: 'error', msg: getErrorMessage(e) });
+    } finally {
+      setRejectSubmitting(false);
+    }
+  };
+
+  const approveDeletion = async (row: IdentityRow) => {
     const id = String(row.id ?? row._id ?? '');
     if (!id) return;
-    const reason = window.prompt('Rejection reason (required):', '');
-    if (!reason || !reason.trim()) return;
+    const label = [row.email, row.cinNumber].filter(Boolean).join(' · ');
+    const ok = window.confirm(
+      `Approve deletion for ${label || id}? This removes the identity record and official login credentials permanently.`,
+    );
+    if (!ok) return;
     setLoading(true);
     setToast(null);
     try {
-      await updateIdentityStatus(id, { status: 'REJECTED_AFTER_REVIEW', reason: reason.trim() });
-      setToast({ type: 'success', msg: 'Rejected.' });
+      const res = await approveDeletionRequest(id);
+      setToast({ type: 'success', msg: res.message });
       await load();
     } catch (e) {
       setToast({ type: 'error', msg: getErrorMessage(e) });
@@ -108,31 +160,80 @@ export function OperatorReview() {
     }
   };
 
+  const denyDeletion = async (row: IdentityRow) => {
+    const id = String(row.id ?? row._id ?? '');
+    if (!id) return;
+    const label = [row.email, row.cinNumber].filter(Boolean).join(' · ');
+    const ok = window.confirm(
+      `Deny deletion request for ${label || id}? The account will remain active and the user will be notified by email.`,
+    );
+    if (!ok) return;
+    setLoading(true);
+    setToast(null);
+    try {
+      const res = await denyDeletionRequest(id);
+      setToast({ type: 'success', msg: res.message });
+      await load();
+    } catch (e) {
+      setToast({ type: 'error', msg: getErrorMessage(e) });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const isDeletionQueue = activeQueue === 'DELETION_REQUESTS';
+
   return (
     <div className="space-y-4">
       {toast && <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />}
 
-      <ResultCard title="Operator - manual processing">
+      <StaffWorkspaceLink />
+
+      <RejectCaseModal
+        open={rejectTarget !== null}
+        onClose={() => {
+          if (!rejectSubmitting) setRejectTarget(null);
+        }}
+        onConfirm={confirmReject}
+        submitting={rejectSubmitting}
+        caseLabel={
+          rejectTarget
+            ? [rejectTarget.email, rejectTarget.cinNumber].filter(Boolean).join(' · ') || undefined
+            : undefined
+        }
+      />
+
+      <ResultCard title="Operator — review queue">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-700">
-            Process requests flagged as risky (approve / reject).
+            {isDeletionQueue
+              ? 'Review account deletion requests submitted by citizens.'
+              : 'Process verification cases flagged as risky (approve / reject).'}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <SecondaryButton
               type="button"
               disabled={loading}
-              onClick={() => setActiveStatus('MANUAL_REVIEW')}
-              className="text-xs"
+              onClick={() => setActiveQueue('MANUAL_REVIEW')}
+              className={queueButtonClass(activeQueue === 'MANUAL_REVIEW')}
             >
               Risk queue
             </SecondaryButton>
             <SecondaryButton
               type="button"
               disabled={loading}
-              onClick={() => setActiveStatus('PENDING')}
-              className="text-xs"
+              onClick={() => setActiveQueue('PENDING')}
+              className={queueButtonClass(activeQueue === 'PENDING')}
             >
               Pending
+            </SecondaryButton>
+            <SecondaryButton
+              type="button"
+              disabled={loading}
+              onClick={() => setActiveQueue('DELETION_REQUESTS')}
+              className={queueButtonClass(activeQueue === 'DELETION_REQUESTS')}
+            >
+              Deletion requests
             </SecondaryButton>
             <SecondaryButton type="button" disabled={loading} onClick={load} className="text-xs">
               {loading ? 'Loading…' : 'Refresh'}
@@ -141,9 +242,84 @@ export function OperatorReview() {
         </div>
       </ResultCard>
 
-      <ResultCard title="Cases">
+      <ResultCard title={isDeletionQueue ? 'Deletion requests' : 'Cases'}>
         {rows.length === 0 ? (
-          <p className="text-sm text-slate-600">No cases found.</p>
+          <p className="text-sm text-slate-600">
+            {isDeletionQueue ? 'No pending deletion requests.' : 'No cases found.'}
+          </p>
+        ) : isDeletionQueue ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200">
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Email
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    CIN
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Status
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Reason
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Message
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Requested
+                  </th>
+                  <th className="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((r) => {
+                  const key = String(r.id ?? r._id ?? r.email ?? Math.random());
+                  const dr = r.deletionRequest;
+                  return (
+                    <tr key={key} className="hover:bg-slate-50 align-top">
+                      <td className="px-3 py-2 text-slate-800">{r.email ?? '—'}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-slate-700">{r.cinNumber ?? '—'}</td>
+                      <td className="px-3 py-2 text-slate-700">{r.status ?? '—'}</td>
+                      <td className="max-w-[200px] px-3 py-2 text-slate-800">{dr?.reason ?? '—'}</td>
+                      <td className="max-w-[240px] px-3 py-2 text-slate-600 whitespace-pre-wrap">
+                        {dr?.message?.trim() ? dr.message : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-xs text-slate-600">{formatDate(dr?.requestedAt)}</td>
+                      <td className="px-3 py-2 text-right">
+                        <div className="inline-flex flex-wrap justify-end gap-2">
+                          <Link to={`/staff/operator/${String(r.id ?? r._id ?? '')}`}>
+                            <SecondaryButton type="button" disabled={loading} className="text-xs">
+                              Details
+                            </SecondaryButton>
+                          </Link>
+                          <SecondaryButton
+                            type="button"
+                            disabled={loading}
+                            onClick={() => approveDeletion(r)}
+                            className="text-xs"
+                          >
+                            Approve deletion
+                          </SecondaryButton>
+                          <SecondaryButton
+                            type="button"
+                            disabled={loading}
+                            onClick={() => denyDeletion(r)}
+                            className="text-xs border-rose-200 text-rose-700 hover:bg-rose-50"
+                          >
+                            Deny
+                          </SecondaryButton>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -210,8 +386,8 @@ export function OperatorReview() {
                           <SecondaryButton
                             type="button"
                             disabled={loading}
-                            onClick={() => doReject(r)}
-                            className="text-xs"
+                            onClick={() => setRejectTarget(r)}
+                            className="text-xs border-rose-200 text-rose-700 hover:bg-rose-50"
                           >
                             Reject
                           </SecondaryButton>
@@ -228,4 +404,3 @@ export function OperatorReview() {
     </div>
   );
 }
-

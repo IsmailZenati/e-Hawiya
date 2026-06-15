@@ -1,0 +1,167 @@
+﻿
+=== SLIDE 1 (4 text shapes) ===
+  d0 [TextBox 2] y=3in x=8in | E-Hawiya
+  d0 [TextBox 3] y=4in x=8in | Secure Digital Identity Verification Platform
+  d0 [TextBox 6] y=6in x=8in | End-of-Studies Project ┬╖ CNI ┬╖ 2026
+  d0 [TextBox 7] y=10in x=18in | 1
+
+=== SLIDE 2 (2 text shapes) ===
+  d0 [TextBox 225] y=0in x=0in | Plan de pr├⌐sentation
+  d0 [TextBox 226] y=1in x=0in | ΓÇó Introduction | ΓÇó ├ëtude pr├⌐liminaire | ΓÇó Probl├⌐matique | ΓÇó Analyse de l'existant | ΓÇó Solution propos├⌐e | ΓÇó Analyse des 
+
+=== SLIDE 3 (10 text shapes) ===
+  d0 [TextBox 248] y=0in x=0in | Introduction
+  d0 [TextBox 249] y=1in x=0in | E-Hawiya ΓÇö v├⌐rification d'identit├⌐ num├⌐rique
+  d0 [TextBox 250] y=1in x=0in | Contexte
+  d0 [TextBox 251] y=1in x=0in | Fraude documentaire ┬╖ onboarding distant ┬╖ exigences de conformit├⌐
+  d0 [TextBox 252] y=1in x=5in | Organisme d'accueil ΓÇö CNI
+  d0 [TextBox 253] y=1in x=5in | Autorit├⌐ IT de l'├ëtat ┬╖ e-gouvernement ┬╖ cybers├⌐curit├⌐
+  d0 [TextBox 254] y=3in x=0in | Objectif du stage
+  d0 [TextBox 255] y=3in x=0in | Plateforme fiable, tra├ºable et automatis├⌐e
+  d0 [TextBox 256] y=3in x=5in | Livrable
+  d0 [TextBox 257] y=3in x=5in | Prototype op├⌐rationnel en microservices (Docker)
+
+=== SLIDE 4 (10 text shapes) ===
+  d0 [TextBox 305] y=0in x=0in | ├ëtude pr├⌐liminaire
+  d0 [TextBox 306] y=1in x=0in | Faisabilit├⌐ avant conception
+  d0 [TextBox 307] y=1in x=0in | Analyse des processus
+  d0 [TextBox 308] y=1in x=0in | Cartographie des goulots d'├⌐tranglement manuels
+  d0 [TextBox 309] y=1in x=5in | Cadre l├⌐gal & s├⌐curit├⌐
+  d0 [TextBox 310] y=1in x=5in | Protection des donn├⌐es ┬╖ normes d'identit├⌐
+  d0 [TextBox 311] y=3in x=0in | Faisabilit├⌐ OCR
+  d0 [TextBox 312] y=3in x=0in | Pr├⌐cision sur formats CIN / passeport tunisiens
+  d0 [TextBox 313] y=3in x=5in | Faisabilit├⌐ biom├⌐trique
+  d0 [TextBox 314] y=3in x=5in | Face match ┬╖ d├⌐tection de vivacit├⌐
+
+=== SLIDE 5 (2 text shapes) ===
+  d0 [TextBox 327] y=0in x=0in | Probl├⌐matique
+  d0 [TextBox 328] y=1in x=0in | ΓÇó Comment v├⌐rifier une identit├⌐ de fa├ºon fiable, pr├⌐cise et scalable ? | ΓÇó R├⌐sister ├á la fraude et ├á l'usurpation | ΓÇó Ga
+
+=== SLIDE 6 (3 text shapes) ===
+  d0 [TextBox 332] y=0in x=0in | Analyse de l'existant
+  d0 [TextBox 333] y=1in x=0in | Processus manuel et fragment├⌐
+  d0 [TextBox 334] y=1in x=0in | ΓÇó Soumission des documents ΓåÆ revue agent ΓåÆ contr├┤le tiers ΓåÆ d├⌐cision | ΓÇó D├⌐lais importants (heures ├á jours) | ΓÇó R├⌐sultat
+
+=== SLIDE 7 (10 text shapes) ===
+  d0 [TextBox 369] y=0in x=0in | Solution propos├⌐e ΓÇö E-Hawiya
+  d0 [TextBox 370] y=1in x=0in | Automatis├⌐e ┬╖ auditable ┬╖ scalable
+  d0 [TextBox 371] y=1in x=0in | OCR
+  d0 [TextBox 372] y=1in x=0in | Extraction et validation des donn├⌐es d'identit├⌐
+  d0 [TextBox 373] y=1in x=5in | Comparaison faciale
+  d0 [TextBox 374] y=1in x=5in | Photo document vs selfie
+  d0 [TextBox 375] y=2in x=0in | Vivacit├⌐
+  d0 [TextBox 376] y=3in x=0in | Vid├⌐o anti-spoof
+  d0 [TextBox 377] y=2in x=5in | Moteur de d├⌐cision
+  d0 [TextBox 378] y=3in x=5in | Score pond├⌐r├⌐ ΓåÆ approbation / revue / rejet
+
+=== SLIDE 8 (8 text shapes) ===
+  d0 [TextBox 387] y=0in x=0in | Analyse des besoins
+  d0 [TextBox 388] y=1in x=0in | M├⌐tier ┬╖ technique ┬╖ s├⌐curit├⌐
+  d0 [TextBox 389] y=1in x=0in | M├⌐tier
+  d0 [TextBox 390] y=1in x=0in | Acc├⌐l├⌐rer et fiabiliser la v├⌐rification pour la CNI
+  d0 [TextBox 391] y=1in x=5in | Technique
+  d0 [TextBox 392] y=1in x=5in | Architecture microservices maintenable
+  d0 [TextBox 393] y=2in x=0in | S├⌐curit├⌐
+  d0 [TextBox 394] y=3in x=0in | R├⌐sistance ├á la fraude ┬╖ tra├ºabilit├⌐ compl├¿te
+
+=== SLIDE 9 (14 text shapes) ===
+  d0 [TextBox 412] y=0in x=0in | Besoins fonctionnels (BF)
+  d0 [TextBox 413] y=1in x=0in | Fonctionnalit├⌐s r├⌐alis├⌐es pendant le stage
+  d0 [TextBox 414] y=1in x=0in | Parcours citoyen
+  d0 [TextBox 415] y=1in x=0in | Inscription ┬╖ OTP ┬╖ progression sauvegard├⌐e
+  d0 [TextBox 416] y=1in x=5in | Capture & upload
+  d0 [TextBox 417] y=1in x=5in | CIN / passeport ┬╖ selfie ┬╖ vid├⌐o vivacit├⌐
+  d0 [TextBox 418] y=3in x=0in | OCR & validation
+  d0 [TextBox 419] y=3in x=0in | Extraction et contr├┤le des champs
+  d0 [TextBox 420] y=3in x=5in | Biom├⌐trie & vivacit├⌐
+  d0 [TextBox 421] y=3in x=5in | Face match + d├⌐tection anti-spoof
+  d0 [TextBox 422] y=4in x=0in | Moteur de d├⌐cision
+  d0 [TextBox 423] y=4in x=0in | Score OCR + face + vivacit├⌐
+  d0 [TextBox 424] y=4in x=5in | Portail staff
+  d0 [TextBox 425] y=4in x=5in | Revue op├⌐rateur ┬╖ admin ┬╖ audit
+
+=== SLIDE 10 (3 text shapes) ===
+  d0 [TextBox 475] y=0in x=0in | Besoins non fonctionnels (BNF)
+  d0 [TextBox 476] y=1in x=0in | Crit├¿res de qualit├⌐ du prototype
+  d0 [TextBox 477] y=1in x=0in | ΓÇó S├⌐curit├⌐ ΓÇö JWT ┬╖ RBAC ┬╖ bcrypt ┬╖ protection des pi├¿ces | ΓÇó Performance ΓÇö objectifs < 2 s (API) ┬╖ < 10 s (pipeline IA) 
+
+=== SLIDE 11 (9 text shapes) ===
+  d0 [TextBox 481] y=0in x=0in | Acteurs
+  d0 [TextBox 482] y=1in x=0in | Citoyen
+  d0 [TextBox 483] y=1in x=0in | Cr├⌐er une demande ┬╖ capturer documents ┬╖ suivre le parcours
+  d0 [TextBox 484] y=1in x=5in | Op├⌐rateur
+  d0 [TextBox 485] y=1in x=5in | Consulter les dossiers ┬╖ approuver / rejeter
+  d0 [TextBox 486] y=2in x=0in | Administrateur
+  d0 [TextBox 487] y=3in x=0in | G├⌐rer les comptes staff ┬╖ r├┤les et acc├¿s
+  d0 [TextBox 488] y=2in x=5in | Auditeur
+  d0 [TextBox 489] y=3in x=5in | Consulter les journaux d'audit ┬╖ conformit├⌐
+
+=== SLIDE 12 (10 text shapes) ===
+  d0 [TextBox 505] y=0in x=0in | Conception
+  d0 [TextBox 506] y=1in x=0in | Mod├⌐lisation et architecture logicielle
+  d0 [TextBox 507] y=1in x=0in | Mod├¿le de domaine
+  d0 [TextBox 508] y=1in x=0in | Identity ┬╖ artifacts ┬╖ scores ┬╖ audit
+  d0 [TextBox 509] y=1in x=5in | Interactions
+  d0 [TextBox 510] y=1in x=5in | APIs REST entre microservices
+  d0 [TextBox 511] y=3in x=0in | Workflow
+  d0 [TextBox 512] y=3in x=0in | Soumission ΓåÆ analyse IA ΓåÆ d├⌐cision finale
+  d0 [TextBox 513] y=3in x=5in | S├⌐paration
+  d0 [TextBox 514] y=3in x=5in | UI ┬╖ gateway ┬╖ domaine ┬╖ services IA
+
+=== SLIDE 13 (3 text shapes) ===
+  d0 [TextBox 525] y=0in x=0in | Diagrammes UML
+  d0 [TextBox 526] y=1in x=0in | Vues structurelle, comportementale et d├⌐ploiement
+  d0 [TextBox 527] y=1in x=0in | ΓÇó Diagramme de cas d'utilisation | ΓÇó Diagramme de classes | ΓÇó Diagramme de s├⌐quence | ΓÇó Diagramme de d├⌐ploiement
+
+=== SLIDE 14 (2 text shapes) ===
+  d0 [TextBox 533] y=0in x=0in | Diagramme de cas d'utilisation
+  d0 [TextBox 534] y=1in x=0in | Citoyen ┬╖ Op├⌐rateur ┬╖ Admin ┬╖ Auditeur
+
+=== SLIDE 15 (2 text shapes) ===
+  d0 [TextBox 539] y=0in x=0in | Diagramme de classes
+  d0 [TextBox 540] y=1in x=0in | Identity ┬╖ Artifacts ┬╖ Scores ┬╖ AuditLog
+
+=== SLIDE 16 (2 text shapes) ===
+  d0 [TextBox 543] y=0in x=0in | Diagramme de s├⌐quence
+  d0 [TextBox 544] y=1in x=0in | Upload ΓåÆ OCR ΓåÆ face ΓåÆ vivacit├⌐ ΓåÆ d├⌐cision
+
+=== SLIDE 17 (2 text shapes) ===
+  d0 [TextBox 547] y=0in x=0in | Diagramme de d├⌐ploiement
+  d0 [TextBox 548] y=1in x=0in | Docker ┬╖ ports 3000ΓÇô3001 ┬╖ IA 8000ΓÇô8005
+
+=== SLIDE 18 (3 text shapes) ===
+  d0 [TextBox 586] y=0in x=0in | M├⌐thodologie
+  d0 [TextBox 587] y=1in x=0in | Approche it├⌐rative-incr├⌐mentale (inspir├⌐e Agile)
+  d0 [TextBox 588] y=1in x=0in | ΓÇó Analyse ΓÇö besoins, parties prenantes, cadre l├⌐gal | ΓÇó Conception ΓÇö architecture, APIs, parcours utilisateur | ΓÇó Impl├⌐m
+
+=== SLIDE 19 (5 text shapes) ===
+  d0 [TextBox 612] y=0in x=0in | Architecture et technologies
+  d0 [TextBox 613] y=1in x=0in | Microservices ┬╖ mono-repo ┬╖ Docker Compose
+  d0 [TextBox 614] y=1in x=0in | Couches runtime |  | Client ΓåÆ React SPA | Gateway ΓåÆ NestJS | Domaine ΓåÆ Identity Service | IA ΓåÆ OCR ┬╖ Face ┬╖ Liveness ┬╖ D
+  d0 [TextBox 615] y=1in x=5in | Stack technique |  | Frontend : React ┬╖ TypeScript | Backend : NestJS ┬╖ FastAPI | Base : MongoDB | D├⌐ploiement : Docker
+  d0 [TextBox 616] y=4in x=0in | Outils de d├⌐veloppement : Git ┬╖ Docker ┬╖ Cursor IDE (assistance au code ΓÇö hors architecture d├⌐ploy├⌐e)
+
+=== SLIDE 20 (4 text shapes) ===
+  d0 [TextBox 661] y=0in x=0in | D├⌐monstration
+  d0 [TextBox 662] y=1in x=0in | Parcours complet en conditions r├⌐elles
+  d0 [TextBox 663] y=1in x=0in | 1. Connexion & cr├⌐ation du dossier |  | 2. Capture document & OCR |  | 3. Selfie & vid├⌐o vivacit├⌐ |  | 4. Analyse IA aut
+  d0 [TextBox 664] y=1in x=5in | [ Captures d'├⌐cran ] |  | Login ┬╖ OCR ┬╖ Face match | Dashboard op├⌐rateur ┬╖ Audit
+
+=== SLIDE 21 (4 text shapes) ===
+  d0 [TextBox 679] y=0in x=0in | Perspectives d'├⌐volution
+  d0 [TextBox 680] y=1in x=0in | Court terme | ΓÇó Durcissement s├⌐curit├⌐ (TLS, chiffrement) | ΓÇó Ajustement seuils IA ┬╖ tests de charge
+  d0 [TextBox 681] y=1in x=5in | Moyen terme | ΓÇó Kubernetes ┬╖ haute disponibilit├⌐ | ΓÇó Int├⌐gration registre national / APIs ├ëtat
+  d0 [TextBox 682] y=4in x=0in | Architecture cible : Load balancer ΓåÆ cluster microservices ΓåÆ MongoDB r├⌐pliqu├⌐ ┬╖ monitoring centralis├⌐
+
+=== SLIDE 22 (11 text shapes) ===
+  d0 [TextBox 718] y=0in x=0in | Conclusion
+  d0 [TextBox 719] y=1in x=0in | Bilan du stage
+  d0 [TextBox 720] y=1in x=0in | Prototype op├⌐rationnel livr├⌐ : parcours complet, IA int├⌐gr├⌐e, portail staff et audit.
+  d0 [TextBox 721] y=2in x=0in | Gain de temps
+  d0 [TextBox 722] y=2in x=0in | Pipeline automatis├⌐
+  d0 [TextBox 723] y=2in x=5in | Coh├⌐rence
+  d0 [TextBox 724] y=2in x=5in | D├⌐cisions objectives par scores IA
+  d0 [TextBox 725] y=3in x=0in | Tra├ºabilit├⌐
+  d0 [TextBox 726] y=4in x=0in | Audit complet des op├⌐rations
+  d0 [TextBox 727] y=3in x=5in | S├⌐curit├⌐
+  d0 [TextBox 728] y=4in x=5in | Vivacit├⌐ + biom├⌐trie anti-fraude

@@ -46,6 +46,9 @@ export function Staff() {
             <Link to="/users">
               <SecondaryButton>User management</SecondaryButton>
             </Link>
+            <Link to="/identities">
+              <SecondaryButton>Identity management</SecondaryButton>
+            </Link>
             <Link to="/staff/admin">
               <SecondaryButton>Security & settings</SecondaryButton>
             </Link>

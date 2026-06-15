@@ -1,0 +1,257 @@
+﻿
+=== SLIDE 1 ===
+  [TextBox 8] E-Hawiya
+  [TextBox 9] Secure Digital Identity Verification Platform
+  [TextBox 12] End-of-Studies Project ┬╖ CNI ┬╖ 2026
+
+=== SLIDE 2 ===
+  [TextBox 6] Summary
+  [TextBox 10] Introduction
+  [TextBox 14] Presentation of the host company
+  [TextBox 18] General context of the project
+  [TextBox 22] Preliminary phase / initial study
+  [TextBox 26] Problem statement
+  [TextBox 33] Analysis of the existing system
+  [TextBox 37] Critique of the existing system
+  [TextBox 41] Proposed solution
+  [TextBox 45] Architecture and technologies
+  [TextBox 49] Requirements analysis
+  [TextBox 53] Functional requirements
+  [TextBox 57] Non-functional requirements
+  [TextBox 61] Design
+  [TextBox 65] Main diagrams
+  [TextBox 69] Demonstration
+  [TextBox 73] Current progress status
+  [TextBox 77] Methodology
+  [TextBox 81] Conclusion
+
+=== SLIDE 3 ===
+  [TextBox 10] Host Organization: CNI
+  [TextBox 11] Centre National de l'Informatique
+  [TextBox 12] Acts as the central IT authority supporting TunisiaΓÇÖs public sector |  | Defines sta
+  [TextBox 17] Infrastructure & Hosting
+  [TextBox 18] operates data centers and hosts government platforms
+  [TextBox 24] Cybersecurity
+  [TextBox 25] ensures secure communication and protection of state systems
+  [TextBox 31] E-Government
+  [TextBox 32] builds and maintains digital public services
+
+=== SLIDE 4 ===
+  [TextBox 6] Why Digital Identity Verification Matters
+  [TextBox 8] Rising Fraud Risk
+  [TextBox 9] Identity fraud is accelerating globally. Manual checks are no longer sufficient 
+  [TextBox 11] Remote Onboarding Demand
+  [TextBox 12] Organizations require fully digital onboarding journeys. Physical presence-based
+  [TextBox 14] Trust & Compliance
+  [TextBox 15] Regulatory frameworks demand verifiable, auditable identity processes. Establish
+
+=== SLIDE 5 ===
+  [TextBox 6] Preliminary Study
+  [TextBox 7] A structured feasibility study was conducted prior to design, covering regulator
+  [TextBox 17] Workflow Analysis
+  [TextBox 18] Mapped existing onboarding processes and identified bottlenecks in manual identi
+  [TextBox 26] Legal & Security Constraints
+  [TextBox 27] Reviewed applicable data protection laws, privacy regulations, and national iden
+  [TextBox 35] OCR Feasibility
+  [TextBox 36] Evaluated document reading accuracy, character recognition models, and ID format
+  [TextBox 44] Biometric AI
+  [TextBox 45] Assessed face recognition precision, anti-spoofing liveness detection models, an
+
+=== SLIDE 6 ===
+  [TextBox 8] The Core Challenge
+  [TextBox 9] How can we design an identity verification system that is simultaneously secure,
+  [TextBox 10] Problem Statement
+  [TextBox 12] Security Without Compromise
+  [TextBox 13] Verification must resist document fraud, deepfake attacks, and impersonation at 
+  [TextBox 15] Accuracy at Scale
+  [TextBox 16] AI models must maintain high precision across diverse populations, document type
+  [TextBox 18] Operational Feasibility
+  [TextBox 19] The system must integrate within existing infrastructure without prohibitive cos
+
+=== SLIDE 7 ===
+  [TextBox 6] Existing System Analysis
+  [TextBox 7] Current identity verification workflows rely on manual review and disconnected t
+  [TextBox 10] Decide & File
+  [TextBox 11] ThirdΓÇæParty Check
+  [TextBox 12] Agent Review
+  [TextBox 13] Submit Docs
+  [TextBox 14] This linear, agent-dependent workflow introduces significant delays, inconsisten
+
+=== SLIDE 8 ===
+  [TextBox 6] Critique of the Existing System
+  [TextBox 12] Manual Dependency
+  [TextBox 13] Every verification step requires human intervention, creating bottlenecks and si
+  [TextBox 19] Slow Processing Times
+  [TextBox 20] Average turnaround spans hours to days, incompatible with real-time digital serv
+  [TextBox 26] Inconsistent Outcomes
+  [TextBox 27] Decisions vary by agent, time of day, and workload ΓÇö undermining reliability and
+  [TextBox 33] Weak Traceability
+  [TextBox 34] Audit trails are incomplete or paper-based, making compliance reporting and fore
+  [TextBox 40] Limited Scalability
+  [TextBox 41] The system cannot absorb volume spikes without proportional increases in personn
+
+=== SLIDE 9 ===
+  [TextBox 6] Proposed Solution: E-Hawiya
+  [TextBox 10] AUTOMATED ┬╖ AUDITABLE ┬╖ SCALABLE
+  [TextBox 11] E-Hawiya is a modular, AI-driven identity verification platform designed to repl
+  [TextBox 17] OCR Engine
+  [TextBox 18] Extracts and validates data from national ID documents
+  [TextBox 24] Face Comparison
+  [TextBox 25] Matches selfie to document photo with AI precision
+  [TextBox 31] Liveness Detection
+  [TextBox 32] Prevents spoofing via real-time anti-deepfake checks
+  [TextBox 38] Decision Engine
+  [TextBox 39] Aggregates signals and delivers a scored verification verdict
+
+=== SLIDE 10 ===
+  [TextBox 6] Development Methodology
+  [TextBox 7] E-Hawiya was built using an iterative and incremental methodology, ensuring cont
+  [TextBox 13] Analysis
+  [TextBox 14] Requirements gathering, stakeholder interviews, legal review
+  [TextBox 20] Design
+  [TextBox 21] System architecture, data models, UX wireframes, API contracts
+  [TextBox 27] Implementation
+  [TextBox 28] Modular service development with continuous integration pipelines
+  [TextBox 34] Integration & Testing
+  [TextBox 35] End-to-end validation, performance benchmarks, security audits
+  [TextBox 41] Review & Improvement
+  [TextBox 42] Feedback-driven refinement across each development cycle
+
+=== SLIDE 11 ===
+  [TextBox 6] Architecture & Technologies
+  [TextBox 9] Edge & Data
+  [TextBox 10] Frontend, API gateway, MongoDB, audit log
+  [TextBox 11] Backend Services
+  [TextBox 12] User, verification, audit microservices
+  [TextBox 13] Core AI Services
+  [TextBox 14] OCR, face compare, liveness detection
+  [TextBox 18] Frontend
+  [TextBox 19] React web app and mobile SDK for end-user onboarding flows
+  [TextBox 23] API Gateway
+  [TextBox 24] Centralized routing, JWT authentication, and rate limiting
+  [TextBox 28] Backend Services
+  [TextBox 29] Decoupled microservices handling users, verification, audit
+  [TextBox 33] AI Services
+  [TextBox 34] Isolated OCR, face matching, and liveness detection modules
+  [TextBox 38] Audit & Data Layer
+  [TextBox 39] Immutable audit logs with mongoDB , persistence and encryption
+
+=== SLIDE 12 ===
+  [TextBox 6] Requirements Analysis
+  [TextBox 7] The requirements gathering phase forms the foundation of the E-Hawiya platform. 
+  [TextBox 10] Business
+  [TextBox 11] Streamlined verification workflows aligned with CNI operational goals
+  [TextBox 14] Technical
+  [TextBox 15] Scalable, maintainable architecture with clean service boundaries
+  [TextBox 18] Security
+  [TextBox 19] Fraud resistance, auditability, and compliance-ready data handling
+
+=== SLIDE 13 ===
+  [TextBox 6] Functional Requirements
+  [TextBox 7] The platform is built around a structured set of capabilities covering the full 
+  [TextBox 9] Secure Authentication
+  [TextBox 10] JWT-based access control for all platform interactions
+  [TextBox 12] Session Management
+  [TextBox 13] Full lifecycle tracking of each verification session
+  [TextBox 15] Document & Media Upload
+  [TextBox 16] Identity documents, selfie, and video submission
+  [TextBox 18] OCR Extraction
+  [TextBox 19] Automated text extraction from identity documents
+  [TextBox 21] Face Comparison & Liveness
+  [TextBox 22] Biometric matching and anti-spoofing detection
+  [TextBox 24] Decision & Audit Trail
+  [TextBox 25] Final verification decision with full history and status tracking
+
+=== SLIDE 14 ===
+  [TextBox 6] Non-Functional Requirements
+  [TextBox 7] Beyond features, the platform must meet rigorous quality standards across seven 
+  [TextBox 16] Security
+  [TextBox 17] End-to-end encryption, role-based access, and threat mitigation
+  [TextBox 26] Performance
+  [TextBox 27] Low-latency response times under realistic load conditions
+  [TextBox 36] Scalability
+  [TextBox 37] Horizontal scaling to handle growing verification volumes
+  [TextBox 46] Reliability
+  [TextBox 47] High availability with graceful error handling and recovery
+  [TextBox 56] Traceability
+  [TextBox 57] Complete audit logs for every action and decision
+  [TextBox 66] Maintainability
+  [TextBox 67] Modular codebase enabling independent updates per service
+  [TextBox 76] Compliance Readiness
+  [TextBox 77] Architecture aligned with applicable regulatory and data standards
+
+=== SLIDE 15 ===
+  [TextBox 10] PHASE 2
+  [TextBox 11] Design
+  [TextBox 12] The design phase translated requirements into a structured, implementable archit
+  [TextBox 14] Domain Modeling
+  [TextBox 15] Core entities, relationships, and bounded contexts defined
+  [TextBox 17] Service Interactions
+  [TextBox 18] Clear contracts between microservices with defined APIs
+  [TextBox 20] Verification Workflow
+  [TextBox 21] End-to-end process flow from submission to final decision
+  [TextBox 23] Separation of Concerns
+  [TextBox 24] Validation logic isolated per service for maintainability
+
+=== SLIDE 16 ===
+  [TextBox 6] Main Diagrams
+  [TextBox 7] Four diagram types were produced to capture the system's structure, behavior, an
+  [TextBox 10] Class / Domain Diagram
+  [TextBox 11] Entities, attributes, and relationships forming the data model
+  [TextBox 14] Sequence Diagram
+  [TextBox 15] Step-by-step message flow between system components
+  [TextBox 18] Use Case Diagram
+  [TextBox 19] User roles and their interactions with platform features
+  [TextBox 22] Deployment / Container Diagram
+  [TextBox 23] Infrastructure layout and inter-service communication
+
+=== SLIDE 17 ===
+  [TextBox 6] Class Diagram
+  [TextBox 7] - The domain model defines the core entities of the E-Hawiya platform  | and the r
+
+=== SLIDE 18 ===
+  [TextBox 6] Sequence Diagram
+  [TextBox 9] The sequence diagram presents the end-to-end |  verification workflow from user su
+
+=== SLIDE 19 ===
+  [TextBox 7] It clarifies what each actor can do, from initiating verification to  | reviewing 
+  [TextBox 8] Use Case Diagram
+  [TextBox 9] The use case diagram summarizes the main interactions between system actors and 
+
+=== SLIDE 20 ===
+  [TextBox 6] Deployment / Container Diagram
+  [TextBox 7] The deployment/container diagram illustrates how E-Hawiya services are distribut
+
+=== SLIDE 21 ===
+  [TextBox 31] Demonstration
+  [TextBox 32] The live demonstration walks through the complete user journey on the E-Hawiya p
+  [TextBox 33] Authentication
+  [TextBox 34] User registers and logs in via secure JWT-based flow
+  [TextBox 35] Identity Creation
+  [TextBox 36] A new verification session is initiated with basic profile data
+  [TextBox 37] Artifact Upload
+  [TextBox 38] Identity document, selfie, and liveness video are submitted
+  [TextBox 39] Automated Analysis
+  [TextBox 40] OCR, face matching, and liveness detection run automatically
+  [TextBox 41] Decision & Audit
+  [TextBox 42] Verification result displayed with full traceable audit history from the admin s
+
+=== SLIDE 22 ===
+
+=== SLIDE 23 ===
+
+=== SLIDE 24 ===
+  [TextBox 10] CONCLUSION
+  [TextBox 11] Current Progress & Conclusion
+  [TextBox 14] Where We Stand
+  [TextBox 15] The project has successfully delivered the core architecture, verification workf
+  [TextBox 16] Platform Value
+  [TextBox 22] Faster Verification
+  [TextBox 23] Automated pipeline reduces processing timesignificantly
+  [TextBox 29] Better Consistency
+  [TextBox 30] Decisions driven by objective AI analysis, not manual review
+  [TextBox 36] Stronger Traceability
+  [TextBox 37] Every action logged and auditable for accountability
+  [TextBox 43] Improved Fraud Resistance
+  [TextBox 44] Liveness detection and biometric matching reduce impersonation risk
+  [TextBox 47] 17 & 18

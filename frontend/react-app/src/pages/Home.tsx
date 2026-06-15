@@ -3,6 +3,7 @@ import { PrimaryButton, SecondaryButton } from '../components/Buttons';
 import { useAuth } from '../contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { getIdentityKpis } from '../api';
+import { useAccountSummary } from '../hooks/useAccountSummary';
 
 const CITIZEN_STEPS = [
   {
@@ -27,6 +28,8 @@ export function Home() {
   const isStaff = hasRole(['admin', 'operator', 'auditor', 'logger']);
   const canVerify = !isStaff;
   const isAdmin = hasRole('admin');
+  const { summary } = useAccountSummary(isAuthenticated && canVerify);
+  const showVerificationCta = canVerify && !summary?.blocksVerification;
   const [kpis, setKpis] = useState<{
     windowDays: number;
     totals: { all: number; activeQueue: number };
@@ -77,12 +80,22 @@ export function Home() {
                 : 'e-Hawiya lets you prove who you are online—once—and reuse that trust when accessing government portals and certified service providers.'}
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
-              {canVerify && (
+              {showVerificationCta && (
                 <Link to="/verify" className="no-underline hover:no-underline">
                   <PrimaryButton>Start identity verification</PrimaryButton>
                 </Link>
               )}
-              {isAuthenticated && (
+              {isAuthenticated && canVerify && summary?.blocksVerification && (
+                <Link to="/results" className="no-underline hover:no-underline">
+                  <PrimaryButton>View my verification</PrimaryButton>
+                </Link>
+              )}
+              {isAuthenticated && canVerify && (
+                <Link to="/account" className="no-underline hover:no-underline">
+                  <SecondaryButton>Account settings</SecondaryButton>
+                </Link>
+              )}
+              {isAuthenticated && canVerify && !summary?.blocksVerification && (
                 <Link to="/results" className="no-underline hover:no-underline">
                   <SecondaryButton>View my verification</SecondaryButton>
                 </Link>

@@ -1,5 +1,5 @@
 import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { OtpService } from './otp.service';
 import { Public } from '../common/decorators/public.decorator';
 
@@ -7,6 +7,14 @@ export class SendOtpDto {
   @IsString()
   @IsNotEmpty()
   phone: string;
+
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  cinNumber?: string;
 }
 
 export class VerifyOtpDto {
@@ -27,7 +35,7 @@ export class OtpController {
   @Public()
   @HttpCode(HttpStatus.OK)
   async sendOtp(@Body() dto: SendOtpDto) {
-    return this.otpService.sendOtp(dto.phone);
+    return this.otpService.sendOtp(dto.phone, dto.email, dto.cinNumber);
   }
 
   @Post('verify')

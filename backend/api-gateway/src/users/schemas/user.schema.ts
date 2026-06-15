@@ -37,6 +37,10 @@ export class User {
   @Prop()
   pinHash?: string;
 
+  /** Last issued PIN (admin support / demo only — not stored in production CNI systems) */
+  @Prop()
+  officialPinLastIssued?: string;
+
   @Prop({ type: [String], enum: UserRole, default: [UserRole.USER] })
   roles: UserRole[];
 

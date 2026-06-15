@@ -1,0 +1,282 @@
+=== SLIDE 1 of 19 ===
+  1. E-Hawiya
+  2. Secure Digital Identity Verification Platform
+  3. Final Year Project · CNI · 2026
+  4. Student: Zenati Mohamed Ismail · Supervisor: Imen Ayari
+  5. 1
+
+=== SLIDE 2 of 19 ===
+  1. Presentation Outline
+  2. 01
+  3. Introduction
+  4. 02
+  5. Preliminary Study
+  6. 03
+  7. Requirements Analysis
+  8. 04
+  9. Design (UML)
+  10. 05
+  11. Methodology
+  12. 06
+  13. Architecture & Technologies
+  14. 07
+  15. Demonstration
+  16. 08
+  17. Conclusion & Future Work
+  18. 2
+
+=== SLIDE 3 of 19 ===
+  1. INTRODUCTION
+  2. Internship at CNI
+  3. National Computer Center
+  4. — Tunisia's governmental IT authority
+  5. Host Organization
+  6. E-government, hosting infrastructure, cybersecurity
+  7. Objective
+  8. Design a reliable, traceable identity verification platform
+  9. Deliverable
+  10. Operational microservices-based prototype (Docker)
+  11. 3
+
+=== SLIDE 4 of 19 ===
+  1. context
+  2. Project Context & Objectives
+  3. Document Fraud
+  4. Identity theft, forged documents, impersonation attacks
+  5. Remote Onboarding
+  6. Verification without physical presence — fully digital
+  7. Compliance & Traceability
+  8. Auditable, traceable processes for government institutions
+  9. 4
+
+=== SLIDE 5 of 19 ===
+  1. PROBLEM STATEMENT
+  2. Core Question
+  3. How can an identity be verified
+  4. reliably, accurately, and at scale
+  5. ?
+  6. Security
+  7. Resistant to fraud and impersonation
+  8. Accuracy
+  9. Reliable under real-world conditions
+  10. Scalability
+  11. Deployable without excessive cost
+  12. 5
+
+=== SLIDE 6 of 19 ===
+  1. PRELIMINARY STUDY
+  2. Existing Process Analysis
+  3. Manual, fragmented, and poorly traceable
+  4. Decision
+  5. Third-Party Check
+  6. Agent Review
+  7. Submission
+  8. Long processing times
+  9. Hours to days per request
+  10. Inconsistent results
+  11. Dependent on reviewer
+  12. Limited scalability
+  13. Manual bottleneck
+  14. Poor traceability
+  15. Insufficient audit logs
+  16. 6
+
+=== SLIDE 7 of 19 ===
+  1. PROPOSED SOLUTION
+  2. E-Hawiya Platform
+  3. AUTOMATED · AUDITABLE · SCALABLE
+  4. OCR
+  5. Identity data extraction & validation
+  6. Face Match
+  7. Document photo vs. selfie comparison
+  8. Liveness  Detection
+  9. Anti-spoof video verification
+  10. Decision Engine
+  11. Weighted score → approve / review / reject
+  12. 7
+
+=== SLIDE 8 of 19 ===
+  1. REQUIREMENTS ANALYSIS
+  2. Three Analysis Dimensions
+  3. 1
+  4. Business
+  5. Accelerate and improve verification reliability for CNI
+  6. 2
+  7. Technical
+  8. Maintainable microservices architecture
+  9. 3
+  10. Security
+  11. Fraud resistance and complete traceability
+  12. 8
+
+=== SLIDE 9 of 19 ===
+  1. FUNCTIONAL REQUIREMENTS
+  2. Features Implemented
+  3. 1
+  4. Citizen Journey
+  5. Registration, OTP, process resumption , mail
+  6. 2
+  7. Capture & Upload
+  8. ID card, passport, selfie, liveness video
+  9. 3
+  10. OCR & Validation
+  11. Field extraction and verification
+  12. 4
+  13. Biometrics & Liveness
+  14. Face matching and anti-spoofing
+  15. 5
+  16. Decision Engine
+  17. OCR 30% + Face 40% + Liveness 30%
+  18. 6
+  19. Staff Portal
+  20. Operator review, administration, audit logs
+  21. 9
+
+=== SLIDE 10 of 19 ===
+  1. NON-FUNCTIONAL REQUIREMENTS
+  2. Prototype Quality Criteria
+  3. 1
+  4. Security
+  5. JWT, RBAC, bcrypt, secure document storage
+  6. 2
+  7. Performance
+  8. Targets < 2 s (API), < 10 s (AI pipeline)
+  9. 3
+  10. Availability
+  11. Graceful fallback if AI service unavailable
+  12. 4
+  13. Scalability
+  14. Independently deployable Docker microservices
+  15. 5
+  16. Maintainability
+  17. Monorepo, separate NestJS and FastAPI services
+  18. 10
+
+=== SLIDE 11 of 19 ===
+  1. System Actors
+  2. Roles and Responsibilities
+  3. Citizen
+  4. Create application
+  5. Capture documents
+  6. Track status
+  7. Operator
+  8. Review cases
+  9. Approve or reject requests
+  10. Administrator
+  11. Manage staff accounts
+  12. Assign roles and access rights
+  13. Auditor
+  14. Review audit logs
+  15. Monitor compliance records
+  16. 11
+
+=== SLIDE 12 of 19 ===
+  1. Use Case Diagram
+  2. Citizen · Operator · Administrator · Auditor
+  3. 12
+
+=== SLIDE 13 of 19 ===
+  1. Sequence Diagram
+  2. End-to-End Technical Workflow
+  3. 13
+
+=== SLIDE 14 of 19 ===
+  1. Architecture and Technologies
+  2. Microservices · Monorepo · Docker Compose
+  3. Runtime Layer
+  4. Client
+  5. — React SPA (citizen & staff)
+  6. API Gateway
+  7. — NestJS, JWT, RBAC, AI proxy
+  8. Identity Service
+  9. — Cases, artifacts, audit
+  10. AI Services
+  11. — FastAPI: OCR, Face, Liveness, Decision
+  12. MongoDB
+  13. — Application data and audit logs
+  14. Technology Stack
+  15. Frontend:
+  16. React, TypeScript, Vite
+  17. Backend:
+  18. NestJS, FastAPI
+  19. Deployment:
+  20. Docker Compose
+  21. Development tools only — Git, Docker, Cursor , Visual Studio
+  22. 14
+
+=== SLIDE 15 of 19 ===
+  1. Methodology
+  2. Iterative–Incremental Approach (Agile-inspired)
+  3. Analysis
+  4. Requirements, stakeholders, legal framework
+  5. Design
+  6. Architecture, APIs, user journeys
+  7. Implementation
+  8. Microservices, Docker containers
+  9. Testing
+  10. Integration and security testing
+  11. Review
+  12. Continuous improvement each cycle
+  13. Organized into thematic sprints: Authentication · OCR · Biometrics · Staff Portal
+  14. 15
+
+=== SLIDE 16 of 19 ===
+  1. Demonstration : Citizen Portal
+  2. 16
+
+=== SLIDE 17 of 19 ===
+  1. Demonstration : Administration Portal
+  2. 17
+
+=== SLIDE 18 of 19 ===
+  1. Future Enhancements
+  2. Short Term
+  3. TLS termination and encryption at rest
+  4. Security hardening and penetration testing
+  5. Mid Term
+  6. Kubernetes orchestration for high availability
+  7. Load testing and performance benchmarking
+  8. Integration
+  9. Government API connections
+  10. National identity registry linkage
+  11. 18
+
+=== SLIDE 19 of 19 ===
+  1. E-HAWIYA · CNI · 2026
+  2. Conclusion
+  3. Conclusion —
+  4. Results & Future Goals
+  5. Ach
+  6. ievements
+  7. End-
+  8. to-end identity verification workflow implemented
+  9. OCR-based document extraction and validation
+  10. Face matching and liveness detection integration
+  11. Automated decision engine (Approve / Review / Reject)
+  12. Administration portal with role management and auditing
+  13. Key Be
+  14. nefits
+  15. R
+  16. educed manual verification effort
+  17. Improved consistency of verification decisions
+  18. Enhanced fraud detection and security
+  19. Full traceability through audit logs
+  20. L
+  21. imitations
+  22. Liveness detecti
+  23. on requires validation on larger datasets
+  24. No large-scale performance testing performed yet
+  25. Government registry integration not yet available
+  26. Futur
+  27. e Work
+  28. Integration with nat
+  29. ional identity registries
+  30. Kubernetes deployment and monitoring
+  31. Security hardening and penetration testing
+  32. Performance benchmarking and load testing
+  33. Thank You — Questions?
+  34. 19
+  35. 🎯
+  36. ✅
+  37. ⚠
+  38. 🚀

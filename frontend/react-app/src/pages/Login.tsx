@@ -1,5 +1,5 @@
 import { useState, useRef, FormEvent, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { PrimaryButton } from '../components/Buttons';
 import { Toast } from '../components/Toast';
 import { followUpLogin, sendOtp, officialLogin, login } from '../api';
@@ -20,7 +20,7 @@ const MODE_COPY: Record<
   followup: {
     title: 'Follow up on your request',
     description:
-      'Enter your CIN and phone number. We will send an OTP (demo code: 123456) so you can resume your verification.',
+      'Enter your CIN and phone number. We will email a one-time code to the address on your application.',
   },
   official: {
     title: 'Official sign in',
@@ -181,7 +181,7 @@ export function Login() {
                     setSubmitting(true);
                     setToast(null);
                     try {
-                      const res = await sendOtp(phone);
+                      const res = await sendOtp(phone, undefined, cinNumber);
                       setOtpSent(res.success);
                       setToast({ type: res.success ? 'success' : 'error', msg: res.message });
                     } finally {
@@ -206,7 +206,7 @@ export function Login() {
                     placeholder="123456"
                     autoComplete="one-time-code"
                   />
-                  <p className="text-xs text-slate-500">Demo OTP is always 123456.</p>
+                  <p className="text-xs text-slate-500">Code is sent to the email linked to your CIN.</p>
                 </div>
               </div>
             ) : mode === 'official' ? (
@@ -244,6 +244,11 @@ export function Login() {
                     placeholder="••••••"
                     autoComplete="current-password"
                   />
+                  <p className="text-right text-xs">
+                    <Link to="/login/forgot-pin" className="text-brand underline">
+                      Forgot PIN or ID?
+                    </Link>
+                  </p>
                 </div>
               </div>
             ) : (

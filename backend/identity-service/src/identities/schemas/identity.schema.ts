@@ -99,6 +99,26 @@ export class Identity {
   lastStep?: number;
 
   @Prop({
+    type: {
+      reason: String,
+      message: String,
+      requestedAt: Date,
+      status: { type: String, enum: ['PENDING', 'DENIED'], default: 'PENDING' },
+      processedAt: Date,
+      processedBy: String,
+    },
+    required: false,
+  })
+  deletionRequest?: {
+    reason: string;
+    message?: string;
+    requestedAt: Date;
+    status: 'PENDING' | 'DENIED';
+    processedAt?: Date;
+    processedBy?: string;
+  };
+
+  @Prop({
     type: [
       {
         status: { type: String, enum: Object.values(IdentityStatus) },

@@ -9,10 +9,10 @@ const FOOTER_LINKS = {
     { label: 'Sign in', to: '/login' },
   ],
   support: [
-    { label: 'Help centre', to: '/' },
-    { label: 'Privacy & data protection', to: '/' },
-    { label: 'Terms of use', to: '/' },
-    { label: 'Accessibility', to: '/' },
+    { label: 'Help centre', to: '/help' },
+    { label: 'Privacy & data protection', to: '/privacy' },
+    { label: 'Terms of use', to: '/terms' },
+    { label: 'Accessibility', to: '/accessibility' },
   ],
 } as const;
 

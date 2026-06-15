@@ -71,18 +71,50 @@ export async function findIdentityByCin(cinNumber: string) {
   return data;
 }
 
+export async function updateIdentityContact(
+  id: string,
+  body: { email?: string; phone?: string },
+) {
+  const { data } = await axios.patch(`${API.identity}/identities/${id}/contact`, body, {
+    headers: { ...json },
+  });
+  return data;
+}
+
 export async function listIdentities(params?: {
   status?: string;
   email?: string;
   cinNumber?: string;
+  deletionPending?: boolean;
   limit?: number;
   skip?: number;
 }) {
   const { data } = await axios.get(`${API.identity}/identities`, {
     headers: authHeader(),
-    params,
+    params: {
+      ...params,
+      deletionPending: params?.deletionPending ? 'true' : undefined,
+    },
   });
   return data as any[];
+}
+
+export async function approveDeletionRequest(identityId: string) {
+  const { data } = await axios.post(
+    `${API.identity}/identities/${identityId}/deletion-request/approve`,
+    {},
+    { headers: { ...json, ...authHeader() } },
+  );
+  return data as { success: boolean; message: string };
+}
+
+export async function denyDeletionRequest(identityId: string) {
+  const { data } = await axios.post(
+    `${API.identity}/identities/${identityId}/deletion-request/deny`,
+    {},
+    { headers: { ...json, ...authHeader() } },
+  );
+  return data as { success: boolean; message: string };
 }
 
 export async function getIdentityKpis(days = 7) {
@@ -124,7 +156,9 @@ export async function updateIdentityStatus(id: string, body: { status: string; r
 }
 
 export async function deleteIdentity(id: string) {
-  await axios.delete(`${API.identity}/identities/${id}`, { headers: { ...json } });
+  await axios.delete(`${API.identity}/identities/${id}`, {
+    headers: { ...json, ...authHeader() },
+  });
 }
 
 export async function updateIdentityProgress(id: string, lastStep: number) {
@@ -262,13 +296,81 @@ export async function officialLogin(body: { digitalIdentifier: string; pin: stri
   return data as { accessToken: string; refreshToken: string };
 }
 
-// OTP is mocked in API Gateway (always 123456)
-export async function sendOtp(phone: string) {
+export async function forgotOfficialPin(email: string) {
   const { data } = await axios.post(
-    `${API.auth}/otp/send`,
-    { phone },
+    `${API.auth}/auth/official/forgot-pin`,
+    { email: email.trim().toLowerCase() },
     { headers: { ...json } },
   );
+  return data as { success: boolean; message: string };
+}
+
+export async function getAuthProfile() {
+  const { data } = await axios.get(`${API.auth}/auth/me`, { headers: authHeader() });
+  return data as {
+    id: string;
+    email: string;
+    roles: string[];
+    cinNumber?: string | null;
+    digitalIdentifier?: string | null;
+    hasOfficialPin: boolean;
+    applicantEmail?: string | null;
+  };
+}
+
+export async function getAccountSummary() {
+  const { data } = await axios.get(`${API.auth}/auth/account/summary`, { headers: authHeader() });
+  return data as {
+    id: string;
+    email: string;
+    roles: string[];
+    cinNumber?: string | null;
+    digitalIdentifier?: string | null;
+    hasOfficialPin: boolean;
+    applicantEmail?: string | null;
+    hasIdentity: boolean;
+    identityId: string | null;
+    identityStatus: string | null;
+    blocksVerification: boolean;
+    deletionRequestPending: boolean;
+    identity?: {
+      firstName?: string;
+      lastName?: string;
+      dob?: string;
+      cinNumber?: string;
+      email?: string;
+      decision?: string;
+    };
+  };
+}
+
+export async function submitAccountDeletionRequest(body: { reasonPreset: string; message?: string }) {
+  const { data } = await axios.post(`${API.auth}/auth/account/deletion-request`, body, {
+    headers: { ...json, ...authHeader() },
+  });
+  return data as { success: boolean; message: string };
+}
+
+export async function requestPinChangeOtp() {
+  const { data } = await axios.post(`${API.auth}/auth/official/pin-change/request-otp`, {}, {
+    headers: { ...json, ...authHeader() },
+  });
+  return data as { success: boolean; message: string; expiresIn?: number };
+}
+
+export async function changeOfficialPin(body: { code: string; newPin: string }) {
+  const { data } = await axios.post(`${API.auth}/auth/official/pin-change/confirm`, body, {
+    headers: { ...json, ...authHeader() },
+  });
+  return data as { success: boolean; message: string };
+}
+
+/** Sends a random 6-digit code to the user's email (via identity-service SMTP). */
+export async function sendOtp(phone: string, email?: string, cinNumber?: string) {
+  const body: { phone: string; email?: string; cinNumber?: string } = { phone };
+  if (email?.trim()) body.email = email.trim().toLowerCase();
+  if (cinNumber?.trim()) body.cinNumber = cinNumber.trim();
+  const { data } = await axios.post(`${API.auth}/otp/send`, body, { headers: { ...json } });
   return data as { success: boolean; message: string; expiresIn?: number };
 }
 
@@ -289,6 +391,18 @@ export async function login(body: { email: string; password: string }) {
 }
 
 // --- Users (API Gateway - Admin only) ---
+export async function getOfficialCredentialsByCin(cinNumber: string) {
+  const { data } = await axios.get(`${API.auth}/users/official/by-cin/${encodeURIComponent(cinNumber)}`, {
+    headers: authHeader(),
+  });
+  return data as {
+    cinNumber: string;
+    digitalIdentifier: string | null;
+    hasOfficialPin: boolean;
+    pinLastIssued: string | null;
+  };
+}
+
 export async function getUsers() {
   const { data } = await axios.get(`${API.auth}/users`, {
     headers: authHeader(),

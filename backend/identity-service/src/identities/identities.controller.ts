@@ -28,6 +28,7 @@ import { UpdateStatusDto } from './dto/update-status.dto';
 import { UpdateProgressDto } from './dto/update-progress.dto';
 import { UpdateOcrDto } from './dto/update-ocr.dto';
 import { UpdateEvaluationDto } from './dto/update-evaluation.dto';
+import { UpdateContactDto } from './dto/update-contact.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -59,14 +60,18 @@ export class IdentitiesController {
     @Query('status') status?: string,
     @Query('email') email?: string,
     @Query('cinNumber') cinNumber?: string,
+    @Query('deletionPending') deletionPending?: string,
     @Query('limit') limit?: string,
     @Query('skip') skip?: string,
   ) {
     const parsedStatus = status ? (String(status) as IdentityStatus) : undefined;
+    const pendingOnly =
+      deletionPending === 'true' || deletionPending === '1' || deletionPending === 'yes';
     return this.identitiesService.findMany({
       status: parsedStatus,
       email,
       cinNumber,
+      deletionPending: pendingOnly,
       limit: limit ? Number(limit) : undefined,
       skip: skip ? Number(skip) : undefined,
     });
@@ -85,6 +90,18 @@ export class IdentitiesController {
   async create(@Body() createIdentityDto: CreateIdentityDto, @Req() req: Request) {
     const actorId = (req as any).user?.sub ?? 'anonymous';
     return this.identitiesService.create(createIdentityDto, actorId);
+  }
+
+  @Get('approved-by-email')
+  @Public()
+  async findApprovedByEmail(@Query('email') email: string) {
+    if (!email) {
+      throw new BadRequestException('Email is required');
+    }
+    const identity = await this.identitiesService.findApprovedByEmail(email);
+    return identity
+      ? { exists: true, identity: { id: identity._id.toString(), cinNumber: identity.cinNumber, email: identity.email } }
+      : { exists: false };
   }
 
   @Get('by-email')
@@ -242,11 +259,36 @@ export class IdentitiesController {
     return this.identitiesService.updateLastStep(id, body.lastStep);
   }
 
+  @Patch(':id/contact')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async updateContact(@Param('id') id: string, @Body() body: UpdateContactDto) {
+    return this.identitiesService.updateContact(id, body);
+  }
+
   @Patch(':id/ocr')
   @Public()
   @HttpCode(HttpStatus.OK)
   async updateOcr(@Param('id') id: string, @Body() body: UpdateOcrDto) {
     return this.identitiesService.updateOcrData(id, { firstName: body.firstName, lastName: body.lastName });
+  }
+
+  @Post(':id/deletion-request/approve')
+  @Roles('admin', 'operator')
+  @HttpCode(HttpStatus.OK)
+  async approveDeletion(@Param('id') id: string, @Req() req: Request) {
+    const actorId = (req as any).user?.sub ?? 'system';
+    await this.identitiesService.approveDeletionRequest(id, actorId);
+    return { success: true, message: 'Account deletion approved and processed.' };
+  }
+
+  @Post(':id/deletion-request/deny')
+  @Roles('admin', 'operator')
+  @HttpCode(HttpStatus.OK)
+  async denyDeletion(@Param('id') id: string, @Req() req: Request) {
+    const actorId = (req as any).user?.sub ?? 'system';
+    const updated = await this.identitiesService.denyDeletionRequest(id, actorId);
+    return { success: true, message: 'Deletion request denied.', identity: updated };
   }
 
   @Delete(':id')

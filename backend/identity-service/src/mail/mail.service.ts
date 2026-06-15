@@ -22,7 +22,7 @@ export class MailService implements OnModuleInit {
       this.logger.log('SMTP connection verified — applicant notification emails enabled');
     } catch (e) {
       this.logger.error(
-        `SMTP verification failed (emails will not send): ${(e as Error).message}. Check SMTP_* values and use a Gmail App Password if using Google.`,
+        `SMTP verification failed (emails will not send): ${(e as Error).message}. Check SMTP_* host, user, and password for your mail provider.`,
       );
     }
   }
@@ -47,24 +47,206 @@ export class MailService implements OnModuleInit {
     });
   }
 
+  private normalizeRecipient(raw: string): string | null {
+    const trimmed = raw.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      this.logger.error(`Invalid recipient email (must include @domain): "${raw}"`);
+      return null;
+    }
+    return trimmed;
+  }
+
   private async send(to: string, subject: string, text: string): Promise<boolean> {
     const transport = this.createTransport();
     if (!transport) {
       this.logger.warn(`SMTP_HOST not set; skipped email to ${to}: ${subject}`);
       return false;
     }
-    const from =
-      this.config.get<string>('SMTP_FROM')?.trim() ||
-      this.config.get<string>('SMTP_USER')?.trim() ||
-      'noreply@localhost';
-    try {
-      await transport.sendMail({ from, to, subject, text });
-      this.logger.log(`Email sent to ${to}: ${subject}`);
-      return true;
-    } catch (e) {
-      this.logger.error(`Failed to send email to ${to} (${subject}): ${(e as Error).message}`);
+    const recipient = this.normalizeRecipient(to);
+    if (!recipient) {
       return false;
     }
+    const from =
+      this.config.get<string>('SMTP_FROM')?.trim().replace(/^["']|["']$/g, '') ||
+      this.config.get<string>('SMTP_USER')?.trim() ||
+      'noreply@localhost';
+    const smtpUser = this.config.get<string>('SMTP_USER')?.trim() || from;
+    const envelopeFrom = smtpUser.includes('@') ? smtpUser : from;
+    try {
+      const info = await transport.sendMail({
+        from,
+        to: recipient,
+        subject,
+        text,
+        envelope: {
+          from: envelopeFrom,
+          to: recipient,
+        },
+      });
+      const messageId = info.messageId ?? 'unknown';
+      const accepted = Array.isArray(info.accepted) ? info.accepted.join(', ') : recipient;
+      const envelopeTo = info.envelope?.to;
+      const envelopeToStr = Array.isArray(envelopeTo) ? envelopeTo.join(', ') : envelopeTo ?? recipient;
+      const rejected = Array.isArray(info.rejected) && info.rejected.length > 0
+        ? info.rejected.join(', ')
+        : null;
+      this.logger.log(
+        `Email accepted by SMTP: ${subject} → envelope.to=[${envelopeToStr}] (messageId=${messageId}, accepted=[${accepted}]${rejected ? `, rejected=[${rejected}]` : ''})`,
+      );
+      if (rejected) {
+        this.logger.warn(`SMTP rejected recipient(s): ${rejected}`);
+        return false;
+      }
+      return true;
+    } catch (e) {
+      this.logger.error(`Failed to send email to ${recipient} (${subject}): ${(e as Error).message}`);
+      return false;
+    }
+  }
+
+  /** One-time verification code (phone verification step). */
+  async sendOtpEmail(params: {
+    to: string;
+    code: string;
+    expiresInSeconds: number;
+    subject?: string;
+    intro?: string;
+  }): Promise<boolean> {
+    const mins = Math.max(1, Math.ceil(params.expiresInSeconds / 60));
+    const subject = params.subject ?? 'e-Hawiya — Your verification code';
+    const intro =
+      params.intro ??
+      'Your e-Hawiya verification code is:';
+    const text = [
+      'Hello,',
+      '',
+      `Recipient: ${params.to}`,
+      '',
+      intro,
+      '',
+      `    ${params.code}`,
+      '',
+      `This code expires in ${mins} minute${mins === 1 ? '' : 's'}.`,
+      'If you did not request this code, you can ignore this email.',
+      '',
+      '— e-Hawiya',
+    ].join('\n');
+    return this.send(params.to, subject, text);
+  }
+
+  async sendOfficialCredentialsEmail(params: {
+    to: string;
+    cinNumber: string;
+    digitalIdentifier: string;
+    pin?: string;
+    variant: 'approval' | 'pin_reset';
+  }): Promise<boolean> {
+    const subject =
+      params.variant === 'pin_reset'
+        ? 'e-Hawiya — Your Digital Identifier and new PIN'
+        : 'e-Hawiya — Your digital identifier is ready';
+    const lines = [
+      'Hello,',
+      '',
+      params.variant === 'pin_reset'
+        ? 'You requested a reminder of your official sign-in credentials. Your Digital Identifier and a new PIN are below.'
+        : 'Your Mobile ID verification request has been approved.',
+      '',
+      `Reference (national ID): ${params.cinNumber}`,
+      '',
+      'Your Digital Identifier (for official sign-in):',
+      '',
+      `    ${params.digitalIdentifier}`,
+      '',
+    ];
+    if (params.pin) {
+      lines.push(
+        'Your official PIN:',
+        '',
+        `    ${params.pin}`,
+        '',
+        'Save this PIN securely. Do not share it with anyone.',
+        '',
+      );
+    } else {
+      lines.push(
+        'Your official PIN was already issued. Use “Forgot PIN or ID?” on the sign-in page if you need a new one.',
+        '',
+      );
+    }
+    lines.push(
+      'Sign in at e-Hawiya using Official sign-in with your Digital Identifier and PIN.',
+      '',
+      '— e-Hawiya',
+    );
+    return this.send(params.to, subject, lines.join('\n'));
+  }
+
+  async sendDeletionRequestEmail(params: {
+    to: string;
+    cinNumber: string;
+    reason: string;
+    message?: string;
+  }): Promise<boolean> {
+    const subject = 'e-Hawiya — Account deletion request received';
+    const lines = [
+      'Hello,',
+      '',
+      'We have received your request to delete your Mobile ID account.',
+      `Reference (national ID): ${params.cinNumber}`,
+      '',
+      `Reason: ${params.reason}`,
+    ];
+    if (params.message?.trim()) {
+      lines.push('', `Your message: ${params.message.trim()}`);
+    }
+    lines.push(
+      '',
+      'Our team will review your request. You will receive another email when it is processed.',
+      'Until then, your account remains active.',
+      '',
+      'If you did not submit this request, contact support immediately.',
+      '',
+      '— e-Hawiya',
+    );
+    return this.send(params.to, subject, lines.join('\n'));
+  }
+
+  async sendDeletionApprovedEmail(params: {
+    to: string;
+    cinNumber: string;
+    reason: string;
+  }): Promise<boolean> {
+    const subject = 'e-Hawiya — Your account deletion request was approved';
+    const lines = [
+      'Hello,',
+      '',
+      'Your request to delete your Mobile ID account has been approved.',
+      `Reference (national ID): ${params.cinNumber}`,
+      '',
+      `Original reason: ${params.reason}`,
+      '',
+      'Your Mobile ID record and official sign-in credentials have been removed from e-Hawiya.',
+      'If you need a digital identity again in the future, you may submit a new verification request.',
+      '',
+      '— e-Hawiya',
+    ];
+    return this.send(params.to, subject, lines.join('\n'));
+  }
+
+  async sendDeletionDeniedEmail(params: { to: string; cinNumber: string }): Promise<boolean> {
+    const subject = 'e-Hawiya — Update on your account deletion request';
+    const lines = [
+      'Hello,',
+      '',
+      'After review, we are unable to process your account deletion request at this time.',
+      `Reference (national ID): ${params.cinNumber}`,
+      '',
+      'Your Mobile ID account remains active. You may contact support if you have questions.',
+      '',
+      '— e-Hawiya',
+    ];
+    return this.send(params.to, subject, lines.join('\n'));
   }
 
   /** Right after identity is created (status PENDING). */

@@ -5,8 +5,16 @@ export type OtpDocument = Otp & Document;
 
 @Schema({ timestamps: true })
 export class Otp {
-  @Prop({ required: true })
-  phone: string;
+  /** Phone verification (Mobile ID step 2) */
+  @Prop()
+  phone?: string;
+
+  /** Email verification (PIN change, etc.) */
+  @Prop({ lowercase: true })
+  email?: string;
+
+  @Prop({ default: 'phone_verify' })
+  purpose?: string;
 
   @Prop({ required: true })
   otpHash: string;

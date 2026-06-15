@@ -1,25 +1,95 @@
 import { useEffect, useMemo } from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { ResultCard } from '../components/ResultCard';
+import { PrimaryButton, SecondaryButton } from '../components/Buttons';
+import { useAuth } from '../contexts/AuthContext';
+import { useAccountSummary } from '../hooks/useAccountSummary';
+import {
+  blocksVerification,
+  isApprovedStatus,
+  statusLabel,
+  statusTone,
+} from '../lib/citizenIdentity';
 
 type State = {
-  identityId?: string
-  identity?: Record<string, unknown>
-  ocrResult?: Record<string, unknown> | null
-  ocrValid?: Record<string, unknown> | null
-  faceResult?: Record<string, unknown> | null
-  faceEmbedding?: number[] | null
-  faceCompareResult?: Record<string, unknown> | null
-  livenessResult?: Record<string, unknown> | null
-  decisionResult?: Record<string, unknown> | null
-  digitalIdentifier?: string | null
-  officialPin?: { digitalIdentifier: string; pin: string } | null
+  identityId?: string;
+  identity?: Record<string, unknown>;
+  decisionResult?: Record<string, unknown> | null;
+  digitalIdentifier?: string | null;
+  credentialsEmailed?: boolean;
 };
 
 const LAST_RUN_KEY = 'ehawiya:lastRun';
 
+const HERO_STYLES = {
+  success: {
+    ring: 'border-emerald-200',
+    bg: 'bg-gradient-to-br from-emerald-50 via-white to-white',
+    icon: 'bg-emerald-100 text-emerald-700',
+    title: 'text-emerald-950',
+  },
+  warning: {
+    ring: 'border-amber-200',
+    bg: 'bg-gradient-to-br from-amber-50 via-white to-white',
+    icon: 'bg-amber-100 text-amber-800',
+    title: 'text-amber-950',
+  },
+  danger: {
+    ring: 'border-rose-200',
+    bg: 'bg-gradient-to-br from-rose-50 via-white to-white',
+    icon: 'bg-rose-100 text-rose-800',
+    title: 'text-rose-950',
+  },
+  neutral: {
+    ring: 'border-slate-200',
+    bg: 'bg-gradient-to-br from-slate-50 via-white to-white',
+    icon: 'bg-slate-100 text-slate-700',
+    title: 'text-navy',
+  },
+} as const;
+
+function StatusIcon({ tone }: { tone: keyof typeof HERO_STYLES }) {
+  const cls = HERO_STYLES[tone].icon;
+  if (tone === 'success') {
+    return (
+      <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${cls}`} aria-hidden>
+        <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+        </svg>
+      </span>
+    );
+  }
+  if (tone === 'warning') {
+    return (
+      <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${cls}`} aria-hidden>
+        <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${cls}`} aria-hidden>
+      <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+        />
+      </svg>
+    </span>
+  );
+}
+
 export function Results() {
   const locState = useLocation().state as State | null;
+  const { isAuthenticated } = useAuth();
+  const { summary } = useAccountSummary(isAuthenticated);
 
   const stored = useMemo<State | null>(() => {
     try {
@@ -37,128 +107,152 @@ export function Results() {
       try {
         localStorage.setItem(LAST_RUN_KEY, JSON.stringify(locState));
       } catch {
-        // ignore storage failures (private mode, quota, etc.)
+        // ignore
       }
     }
   }, [locState]);
 
-  if (!s) {
+  if (!s && !summary?.hasIdentity) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-800 shadow-soft">
-        <h2 className="text-base font-semibold text-slate-900">Results</h2>
-        <p className="mt-1 text-sm text-slate-700">
-          Complete the flow on{' '}
-          <Link to="/verify" className="underline">
-            Identity Verification
-          </Link>{' '}
-          to see the latest evaluation here.
-        </p>
-        <p className="mt-2 text-xs text-slate-600">
-          Tip: Results are saved locally after a successful run so that refresh and deep links keep the
-          most recent outcome.
-        </p>
+      <div className="mx-auto max-w-lg">
+        <section className="card-panel text-center">
+          <h2 className="text-xl font-semibold text-navy">No verification yet</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Complete identity verification to see your application status here.
+          </p>
+          <Link to="/verify" className="mt-5 inline-block no-underline hover:no-underline">
+            <PrimaryButton type="button">Start verification</PrimaryButton>
+          </Link>
+        </section>
       </div>
     );
   }
 
-  const dec = s.decisionResult;
-  const decision =
+  const identity = (s?.identity ?? summary?.identity ?? {}) as Record<string, unknown>;
+  const dec = s?.decisionResult;
+  const engineDecision =
     dec && typeof (dec as { decision?: string }).decision === 'string'
       ? (dec as { decision: string }).decision
       : null;
+  const status = String(
+    summary?.identityStatus ?? (identity.status as string | undefined) ?? '',
+  );
+  const approved =
+    isApprovedStatus(status) || engineDecision === 'AUTO_APPROVED' || status === 'AUTO_APPROVED';
+  const underReview = status === 'MANUAL_REVIEW' || engineDecision === 'MANUAL_REVIEW';
+  const tone = approved ? 'success' : underReview ? 'warning' : statusTone(status);
+  const hero = HERO_STYLES[tone];
+  const digitalId = s?.digitalIdentifier ?? summary?.digitalIdentifier ?? null;
+  const showVerifyCta = !blocksVerification(status) && !summary?.blocksVerification;
+
+  const heroTitle = approved
+    ? 'Identity verified'
+    : underReview
+      ? 'Under manual review'
+      : status.includes('REJECT')
+        ? 'Application not approved'
+        : 'Verification in progress';
+
+  const heroBody = approved
+    ? 'Your Mobile ID request was approved. Official credentials were sent to your email.'
+    : underReview
+      ? 'Our team is reviewing your application. You will be notified by email when a decision is made.'
+      : status.includes('REJECT')
+        ? 'Your request was not approved. Check your email for details or contact support.'
+        : 'Continue your verification to submit your application for review.';
 
   return (
-    <div className="space-y-4">
-      <ResultCard title="Identity">
-        <div className="text-sm text-slate-800">
-          <div className="flex items-center justify-between text-xs text-slate-600">
-            <span>ID</span>
-            <span className="font-mono text-[11px] text-slate-700">
-              {s.identityId ?? '—'}
-            </span>
-          </div>
-          {s.identity && (
-            <div className="mt-2 space-y-1 text-xs text-slate-700">
-              <p>
-                <span className="text-slate-600">Name:</span>{' '}
-                {String((s.identity as { firstName?: string }).firstName ?? '—')}{' '}
-                {String((s.identity as { lastName?: string }).lastName ?? '')}
+    <div className="mx-auto max-w-2xl space-y-6">
+      <section className={`overflow-hidden rounded-2xl border shadow-card ${hero.ring} ${hero.bg}`}>
+        <div className="p-6 sm:p-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+            <StatusIcon tone={tone} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Verification status
               </p>
-              <p>
-                <span className="text-slate-600">DOB:</span>{' '}
-                {String((s.identity as { dob?: string }).dob ?? '—')}
-              </p>
-              <p>
-                <span className="text-slate-600">CIN:</span>{' '}
-                {String((s.identity as { cinNumber?: string }).cinNumber ?? '—')}
-              </p>
-              {(s.identity as { status?: string }).status && (
-                <p>
-                  <span className="text-slate-600">Status:</span>{' '}
-                  {String((s.identity as { status: string }).status)}
-                </p>
+              <h1 className={`text-2xl font-semibold tracking-tight ${hero.title}`}>{heroTitle}</h1>
+              <p className="text-sm leading-relaxed text-slate-600">{heroBody}</p>
+              {status && (
+                <span className="inline-flex rounded-full border border-slate-200 bg-white/80 px-3 py-1 text-xs font-medium text-slate-700">
+                  {statusLabel(status)}
+                </span>
               )}
             </div>
-          )}
+          </div>
         </div>
-      </ResultCard>
+      </section>
 
-      <ResultCard title="Verification result">
-        {decision === 'AUTO_APPROVED' ? (
-          <div className="space-y-1 text-sm text-slate-800">
-            <p className="font-semibold text-slate-900">You’re verified — welcome aboard!</p>
-            <p className="text-xs text-slate-600">
-              Your account has been approved. We’ve sent you a confirmation email with next steps.
-            </p>
+      <section className="card-panel">
+        <h2 className="text-base font-semibold text-navy">Application details</h2>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Full name</dt>
+            <dd className="mt-1 text-sm font-medium text-slate-900">
+              {[identity.firstName, identity.lastName].filter(Boolean).join(' ') || '—'}
+            </dd>
           </div>
-        ) : (
-          <div className="space-y-1 text-sm text-slate-800">
-            <p className="font-semibold text-slate-900">
-              Your verification is under review.
-            </p>
-            <p className="text-xs text-slate-600">
-              We’ll notify you by email once the review is completed. You don’t need to do anything
-              right now.
-            </p>
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Date of birth</dt>
+            <dd className="mt-1 text-sm text-slate-900">
+              {identity.dob ? String(identity.dob).split('T')[0] : '—'}
+            </dd>
           </div>
-        )}
-      </ResultCard>
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">CIN</dt>
+            <dd className="mt-1 font-mono text-sm text-slate-900">
+              {String(identity.cinNumber ?? summary?.cinNumber ?? '—')}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Email</dt>
+            <dd className="mt-1 text-sm text-slate-900 break-all">
+              {String(identity.email ?? summary?.applicantEmail ?? '—')}
+            </dd>
+          </div>
+        </dl>
+      </section>
 
-      {(s.officialPin || s.digitalIdentifier) && (
-        <ResultCard title="Official login">
-          {s.officialPin ? (
-            <div className="space-y-1 text-sm text-slate-800">
-              <p>
-                <span className="text-slate-600">Digital Identifier:</span>{' '}
-                <span className="font-mono">{s.officialPin.digitalIdentifier}</span>
-              </p>
-              <p>
-                <span className="text-slate-600">PIN (shown once):</span>{' '}
-                <span className="font-mono">{s.officialPin.pin}</span>
-              </p>
-              <p className="text-xs text-slate-600">
-                Save your PIN now. For security, it may not be shown again.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-1 text-sm text-slate-800">
-              <p>
-                <span className="text-slate-600">Digital Identifier:</span>{' '}
-                <span className="font-mono">{s.digitalIdentifier}</span>
-              </p>
-              <p className="text-xs text-slate-600">
-                PIN will be issued after approval.
-              </p>
-            </div>
-          )}
-        </ResultCard>
+      {digitalId && (
+        <section className="card-panel border-brand/20 bg-brand/[0.02]">
+          <h2 className="text-base font-semibold text-navy">Official sign-in</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Use these credentials on the <strong>Official</strong> tab at sign-in.
+          </p>
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              Digital Identifier
+            </p>
+            <p className="mt-1 font-mono text-xl font-semibold tracking-wide text-navy">{digitalId}</p>
+          </div>
+          <p className="mt-3 text-xs text-slate-600">
+            {approved || s?.credentialsEmailed
+              ? 'Your Digital Identifier and PIN were sent to your email. Use Forgot PIN or ID on the sign-in page if needed.'
+              : 'Your PIN will be emailed when your request is approved.'}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link to="/login" className="no-underline hover:no-underline">
+              <PrimaryButton type="button">Go to sign in</PrimaryButton>
+            </Link>
+            {isAuthenticated && (
+              <Link to="/account" className="no-underline hover:no-underline">
+                <SecondaryButton type="button">Account settings</SecondaryButton>
+              </Link>
+            )}
+          </div>
+        </section>
       )}
 
-      <p className="pt-1 text-xs text-slate-600">
-        <Link to="/verify" className="underline">
-          ← Back to Identity Verification
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+        <Link to="/" className="text-sm text-slate-600 underline">
+          Back to home
         </Link>
-      </p>
+        {showVerifyCta && (
+          <Link to="/verify" className="no-underline hover:no-underline">
+            <SecondaryButton type="button">Continue verification</SecondaryButton>
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

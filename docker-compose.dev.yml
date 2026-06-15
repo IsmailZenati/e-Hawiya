@@ -29,7 +29,9 @@ services:
       PORT: "3001"
       <<: *dev-mongo-uri
       FACE_SERVICE_URL: "http://face-service-dev:8004"
-      # JWT_SECRET: read from mounted backend/identity-service/.env (must match api-gateway/.env)
+      API_GATEWAY_URL: "http://api-gateway-dev:3000"
+      INTERNAL_API_SECRET: "${INTERNAL_API_SECRET:-change-me-internal}"
+      # JWT_SECRET / SMTP_*: read from mounted backend/identity-service/.env (must match api-gateway/.env)
     volumes:
       - ./backend/identity-service:/app
       - identity_node_modules:/app/node_modules
@@ -52,6 +54,7 @@ services:
       IDENTITY_SERVICE_URL: "http://identity-service-dev:3001"
       FACE_SERVICE_URL: "http://face-service-dev:8004"
       LIVENESS_SERVICE_URL: "http://liveness-service-dev:8005"
+      INTERNAL_API_SECRET: "${INTERNAL_API_SECRET:-change-me-internal}"
       # JWT_* / BCRYPT: read from mounted backend/api-gateway/.env (same JWT_SECRET as identity-service/.env)
     volumes:
       - ./backend/api-gateway:/app

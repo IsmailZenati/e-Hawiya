@@ -26,6 +26,24 @@ export class UsersService {
     return this.userModel.findOne({ digitalIdentifier }).exec();
   }
 
+  async getOfficialCredentialsByCin(cinNumber: string): Promise<{
+    cinNumber: string;
+    digitalIdentifier: string | null;
+    hasOfficialPin: boolean;
+    pinLastIssued: string | null;
+  } | null> {
+    const cin = cinNumber.trim();
+    if (!/^\d{8}$/.test(cin)) return null;
+    const user = await this.findByCinNumber(cin);
+    if (!user) return null;
+    return {
+      cinNumber: cin,
+      digitalIdentifier: ((user as any).digitalIdentifier as string | undefined) ?? null,
+      hasOfficialPin: Boolean((user as any).pinHash),
+      pinLastIssued: ((user as any).officialPinLastIssued as string | undefined) ?? null,
+    };
+  }
+
   async create(email: string, passwordHash: string): Promise<UserDocument> {
     const user = new this.userModel({ email, passwordHash });
     return user.save();

@@ -1,0 +1,444 @@
+﻿Slides: 24
+Slide size: 20.0 x 11.2 in
+Layouts: 11
+  layout[0]: Title Slide
+  layout[1]: Title and Content
+  layout[2]: Section Header
+  layout[3]: Two Content
+  layout[4]: Comparison
+  layout[5]: Title Only
+  layout[6]: Blank
+  layout[7]: Content with Caption
+  layout[8]: Picture with Caption
+  layout[9]: Title and Vertical Text
+  layout[10]: Vertical Title and Text
+
+--- SLIDE 1 ---
+  TEXT:
+    TextBox 2: E-Hawiya
+    TextBox 3: Secure Digital Identity Verification Platform
+    TextBox 6: End-of-Studies Project ┬╖ CNI ┬╖ 2026
+    TextBox 7: 1
+  GROUPS: ['Group 4']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 2 ---
+  TEXT:
+    TextBox 2: Summary
+    TextBox 10: Introduction
+    TextBox 18: Presentation of the host company
+    TextBox 26: General context of the project
+    TextBox 34: Preliminary phase / initial study
+    TextBox 42: Problem statement
+    TextBox 57: Analysis of the existing system
+    TextBox 65: Critique of the existing system
+    ... +13 more
+  GROUPS: ['Group 3', 'Group 5', 'Group 7', 'Group 11', 'Group 13']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 3 ---
+  TEXT:
+    TextBox 6: Host Organization: CNI
+    TextBox 7: Centre National de l'Informatique
+    TextBox 8: Central IT authority for Tunisia's public sector
+    TextBox 13: Infrastructure & Hosting
+    TextBox 14: Data centers & government platform hosting
+    TextBox 19: Cybersecurity
+    TextBox 20: Cybersecurity for state systems
+    TextBox 25: E-Government
+    ... +3 more
+  GROUPS: ['Group 2', 'Group 4', 'Group 9', 'Group 11', 'Group 15']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 4 ---
+  TEXT:
+    TextBox 2: Why Digital Identity Verification Matters
+    TextBox 4: Rising Fraud Risk
+    TextBox 5: Growing fraud & forged documents
+    TextBox 7: Remote Onboarding Demand
+    TextBox 8: Need for fully remote onboarding
+    TextBox 10: Trust & Compliance
+    TextBox 11: Auditable, compliant identity processes
+    TextBox 14: 3
+    ... +1 more
+  GROUPS: ['Group 12']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 5 ---
+  TEXT:
+    TextBox 2: Preliminary Study
+    TextBox 3: Feasibility study before design: workflow, legal constraints, AI evaluation
+    TextBox 17: Workflow Analysis
+    TextBox 18: Mapped manual verification bottlenecks
+    TextBox 30: Legal & Security Constraints
+    TextBox 31: Data protection & national ID standards
+    TextBox 43: OCR Feasibility
+    TextBox 44: OCR accuracy on Tunisian ID formats
+    ... +4 more
+  GROUPS: ['Group 4', 'Group 6', 'Group 8', 'Group 10', 'Group 12']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 6 ---
+  TEXT:
+    TextBox 4: The Core Challenge
+    TextBox 5: Secure, accurate, scalable identity verification ΓÇö deployable in practice?
+    TextBox 6: Problem Statement
+    TextBox 8: Security Without Compromise
+    TextBox 9: Resist fraud, deepfakes & impersonation
+    TextBox 12: Accuracy at Scale
+    TextBox 13: High precision across real conditions
+    TextBox 16: Operational Feasibility
+    ... +3 more
+  GROUPS: ['Group 2', 'Group 10', 'Group 14']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 7 ---
+  TEXT:
+    TextBox 2: Existing System Analysis
+    TextBox 3: Manual, fragmented workflow ΓÇö slow and hard to audit
+    TextBox 6: Decide & File
+    TextBox 7: ThirdΓÇæParty Check
+    TextBox 8: Agent Review
+    TextBox 9: Submit Docs
+    TextBox 10: Delays ┬╖ inconsistency ┬╖ poor scalability
+    TextBox 11: 6
+    ... +1 more
+  GROUPS: ['Group 4']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 8 ---
+  TEXT:
+    TextBox 2: Critique of the Existing System
+    TextBox 6: Manual Dependency
+    TextBox 7: Heavy manual dependency
+    TextBox 11: Slow Processing Times
+    TextBox 12: Processing takes hours to days
+    TextBox 16: Inconsistent Outcomes
+    TextBox 17: Inconsistent outcomes
+    TextBox 21: Weak Traceability
+    ... +5 more
+  GROUPS: ['Group 4', 'Group 9', 'Group 14', 'Group 19', 'Group 24']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 9 ---
+  TEXT:
+    TextBox 2: Proposed Solution: E-Hawiya
+    TextBox 4: AUTOMATED ┬╖ AUDITABLE ┬╖ SCALABLE
+    TextBox 5: AI-assisted verification platform ΓÇö unified |  |  automated pipeline
+    TextBox 10: OCR Engine
+    TextBox 11: OCR ΓÇö extract & validate ID data
+    TextBox 16: Face Comparison
+    TextBox 17: Face ΓÇö document vs selfie
+    TextBox 22: Liveness Detection
+    ... +5 more
+  GROUPS: ['Group 6', 'Group 8', 'Group 12', 'Group 14', 'Group 18']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 10 ---
+  TEXT:
+    TextBox 2: Development Methodology
+    TextBox 3: Iterative & incremental approach (Agile-inspired) ΓÇö validate early, reduce risk
+    TextBox 9: Analysis
+    TextBox 10: Analyse ΓÇö needs, stakeholders, legal review
+    TextBox 16: Design
+    TextBox 17: Design ΓÇö architecture, APIs, UX
+    TextBox 23: Implementation
+    TextBox 24: Build ΓÇö microservices + Docker CI
+    ... +6 more
+  GROUPS: ['Group 4', 'Group 6', 'Group 11', 'Group 13', 'Group 18']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 11 ---
+  TEXT:
+    TextBox 2: Architecture & Technologies
+    TextBox 5: Client
+    TextBox 6: React SPA (citizen & staff)
+    TextBox 7: Gateway & domain
+    TextBox 8: NestJS API Gateway ┬╖ Identity Service
+    TextBox 9: AI microservices
+    TextBox 10: OCR ┬╖ Face (ArcFace) ┬╖ Liveness ┬╖ Decision
+    TextBox 12: Frontend
+    ... +13 more
+  GROUPS: ['Group 3']
+  NOTES: 1.7.2013
+Architecture d├⌐ploy├⌐e : React ΓåÆ API Gateway NestJS ΓåÆ Identity Service + microservices IA (OCR, Face, Liveness, ...
+
+--- SLIDE 12 ---
+  TEXT:
+    TextBox 2: Requirements Analysis
+    TextBox 3: Three dimensions: business, technical, security
+    TextBox 6: Business
+    TextBox 7: Faster verification for CNI
+    TextBox 10: Technical
+    TextBox 11: Modular microservices
+    TextBox 14: Security
+    TextBox 15: Secure & fully traceable
+    ... +2 more
+  GROUPS: ['Group 4', 'Group 8', 'Group 12', 'Group 16']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 13 ---
+  TEXT:
+    TextBox 2: Functional Requirements
+    TextBox 3: Capabilities the system must provide
+    TextBox 4: Onboarding
+    TextBox 5: Create request ┬╖ verify phone (OTP)
+    TextBox 6: Capture
+    TextBox 7: Upload ID document, selfie & liveness video
+    TextBox 8: OCR
+    TextBox 9: Extract & validate identity fields
+    ... +8 more
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 14 ---
+  TEXT:
+    TextBox 2: Non-Functional Requirements
+    TextBox 3: How well the system must perform (quality attributes)
+    TextBox 14: Security & privacy
+    TextBox 15: JWT ┬╖ RBAC ┬╖ bcrypt ┬╖ secure artifact storage
+    TextBox 26: Performance
+    TextBox 27: Gateway < 2 s ┬╖ AI pipeline < 10 s (targets)
+    TextBox 38: Scalability & reliability
+    TextBox 39: Docker microservices ┬╖ graceful AI fallback
+    ... +6 more
+  GROUPS: ['Group 5', 'Group 7', 'Group 9', 'Group 11', 'Group 17']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 15 ---
+  TEXT:
+    TextBox 6: PHASE 2
+    TextBox 7: Design
+    TextBox 8: From requirements to implementable architecture
+    TextBox 11: Domain Modeling
+    TextBox 12: Domain model ΓÇö Identity, artifacts, scores
+    TextBox 15: Service Interactions
+    TextBox 16: REST APIs between services
+    TextBox 19: Verification Workflow
+    ... +5 more
+  GROUPS: ['Group 2', 'Group 4', 'Group 9', 'Group 13', 'Group 17']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 16 ---
+  TEXT:
+    TextBox 2: Main Diagrams
+    TextBox 3: Structure, behaviour & deployment views
+    TextBox 6: Class / Domain Diagram
+    TextBox 7: Domain entities & links
+    TextBox 10: Sequence Diagram
+    TextBox 11: Service interaction flow
+    TextBox 14: Use Case Diagram
+    TextBox 15: Actors vs platform features
+    ... +4 more
+  GROUPS: ['Group 4', 'Group 8', 'Group 12', 'Group 16']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 17 ---
+  TEXT:
+    TextBox 2: Class Diagram
+    TextBox 3: Core entities: Identity, artifacts, scores, audit
+    TextBox 6: 17
+  GROUPS: ['Group 4']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 18 ---
+  TEXT:
+    TextBox 2: Sequence Diagram
+    TextBox 5: Flow: upload ΓåÆ OCR ΓåÆ face ΓåÆ liveness ΓåÆ decision
+    TextBox 6: 18
+  GROUPS: ['Group 3']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 19 ---
+  TEXT:
+    TextBox 4: It clarifies what each actor can do, from initiating verification to  | reviewing outcomes and manag
+    TextBox 5: Use Case Diagram
+    TextBox 6: Citizen ┬╖ Operator ┬╖ Admin ┬╖ Auditor
+    TextBox 7: 19
+  GROUPS: ['Group 2']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 20 ---
+  TEXT:
+    TextBox 4: Deployment / Container Diagram
+    TextBox 5: Frontend :8080 ┬╖ Gateway :3000 ┬╖ AI :8000ΓÇô8005
+    TextBox 6: 20
+  GROUPS: ['Group 2']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 21 ---
+  TEXT:
+    TextBox 47: Demonstration (Video)
+    TextBox 48: Live walkthrough of the full journey
+    TextBox 49: Authentication
+    TextBox 50: Login & identity creation
+    TextBox 51: Identity Creation
+    TextBox 52: Document capture & OCR
+    TextBox 53: Artifact Upload
+    TextBox 54: Selfie + liveness video
+    ... +6 more
+  GROUPS: ['Group 2', 'Group 4', 'Group 6', 'Group 8', 'Group 11']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 22 ---
+  TEXT:
+    TextBox 6: 22
+  GROUPS: ['Group 2', 'Group 4']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 23 ---
+  TEXT:
+    TextBox 6: 23
+  GROUPS: ['Group 2', 'Group 4']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...
+
+--- SLIDE 24 ---
+  TEXT:
+    TextBox 4: CONCLUSION
+    TextBox 5: Current Progress & Conclusion
+    TextBox 8: Where We Stand
+    TextBox 9: Core architecture & full verification flow delivered
+    TextBox 10: Platform Value
+    TextBox 16: Faster Verification
+    TextBox 17: Faster processing
+    TextBox 23: Better Consistency
+    ... +7 more
+  GROUPS: ['Group 2', 'Group 6', 'Group 11', 'Group 13', 'Group 18']
+  NOTES: 1.7.2013
+1.7.2013
+<number>
+
+ΓÇ╣#ΓÇ║
+
+ΓÇ╣#ΓÇ║...

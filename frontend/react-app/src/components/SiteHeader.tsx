@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useAccountSummary } from '../hooks/useAccountSummary';
 import { Logo } from './Logo';
 import { SecondaryButton } from './Buttons';
 
@@ -15,6 +16,8 @@ export function SiteHeader() {
   const { isAuthenticated, user, logout, hasRole } = useAuth();
   const isStaff = hasRole(['admin', 'operator', 'auditor', 'logger']);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { summary } = useAccountSummary(isAuthenticated && !isStaff);
+  const showVerificationNav = !isStaff && !summary?.blocksVerification;
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -56,7 +59,7 @@ export function SiteHeader() {
             <NavLink to="/" end className={({ isActive }) => navLinkClass(isActive)} onClick={closeMenu}>
               Home
             </NavLink>
-            {!isStaff && (
+            {!isStaff && showVerificationNav && (
               <NavLink to="/verify" className={({ isActive }) => navLinkClass(isActive)} onClick={closeMenu}>
                 Verification
               </NavLink>
@@ -64,6 +67,11 @@ export function SiteHeader() {
             {isAuthenticated && !isStaff && (
               <NavLink to="/results" className={({ isActive }) => navLinkClass(isActive)} onClick={closeMenu}>
                 Results
+              </NavLink>
+            )}
+            {isAuthenticated && !isStaff && (
+              <NavLink to="/account" className={({ isActive }) => navLinkClass(isActive)} onClick={closeMenu}>
+                Account
               </NavLink>
             )}
             {isAuthenticated && isStaff && (

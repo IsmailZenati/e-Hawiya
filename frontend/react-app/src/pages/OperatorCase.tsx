@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { StaffWorkspaceLink } from '../components/StaffWorkspaceLink';
+import { SecondaryButton } from '../components/Buttons';
 import { getIdentity, getErrorMessage, getIdentityArtifact } from '../api';
 import { ResultCard } from '../components/ResultCard';
 import { Toast } from '../components/Toast';
@@ -79,6 +81,13 @@ export function OperatorCase() {
   return (
     <div className="space-y-4">
       {toast && <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />}
+
+      <div className="flex flex-wrap gap-2">
+        <StaffWorkspaceLink />
+        <Link to="/staff/operator" className="no-underline hover:no-underline">
+          <SecondaryButton type="button">← Review queue</SecondaryButton>
+        </Link>
+      </div>
 
       <ResultCard title="Case details">
         <div className="grid gap-2 text-sm text-slate-700 sm:grid-cols-2">

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Identity, IdentityDocument, IdentityStatus } from './schemas/identity.schema';
@@ -6,6 +6,7 @@ import { CreateIdentityDto } from './dto/create-identity.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
 import { AuditLogService } from '../audit/audit-log.service';
 import { UpdateEvaluationDto } from './dto/update-evaluation.dto';
+import { UpdateContactDto } from './dto/update-contact.dto';
 import axios from 'axios';
 import * as FormData from 'form-data';
 import * as fs from 'fs';
@@ -14,11 +15,17 @@ import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class IdentitiesService {
+  private readonly logger = new Logger(IdentitiesService.name);
+
   constructor(
     @InjectModel(Identity.name) private identityModel: Model<IdentityDocument>,
     private auditLogService: AuditLogService,
     private mailService: MailService,
   ) {}
+
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
 
   async create(createIdentityDto: CreateIdentityDto, actorId?: string): Promise<IdentityDocument> {
     // TODO: Validate CIN number uniqueness
@@ -27,7 +34,7 @@ export class IdentitiesService {
     
     const identity = new this.identityModel({
       ...createIdentityDto,
-      email: createIdentityDto.email.toLowerCase().trim(),
+      email: this.normalizeEmail(createIdentityDto.email),
       dob: new Date(createIdentityDto.dob),
       status: IdentityStatus.PENDING, // Default, will be determined by business rules
       statusHistory: [
@@ -63,7 +70,10 @@ export class IdentitiesService {
       if (dupCin) {
         const existing = await this.identityModel.findOne({ cinNumber: createIdentityDto.cinNumber }).exec();
         if (existing) {
-          return existing;
+          return this.mergeContactOnExisting(existing, {
+            email: createIdentityDto.email,
+            phone: createIdentityDto.phone,
+          });
         }
       }
       throw e;
@@ -71,13 +81,10 @@ export class IdentitiesService {
   }
 
   async findOne(id: string): Promise<IdentityDocument> {
-    // TODO: Add authorization checks
     const identity = await this.identityModel.findById(id).exec();
-    
     if (!identity) {
       throw new NotFoundException(`Identity with ID ${id} not found`);
     }
-
     return identity;
   }
 
@@ -85,7 +92,71 @@ export class IdentitiesService {
     email: string,
     status: IdentityStatus,
   ): Promise<IdentityDocument | null> {
-    return this.identityModel.findOne({ email: email.toLowerCase(), status }).exec();
+    return this.identityModel.findOne({ email: this.normalizeEmail(email), status }).exec();
+  }
+
+  async findApprovedByEmail(email: string): Promise<IdentityDocument | null> {
+    return this.identityModel
+      .findOne({
+        email: this.normalizeEmail(email),
+        status: { $in: [IdentityStatus.AUTO_APPROVED, IdentityStatus.APPROVED_AFTER_REVIEW] },
+      })
+      .exec();
+  }
+
+  private async notifyGatewayIdentityApproved(cinNumber: string): Promise<void> {
+    const gatewayUrl = (process.env.API_GATEWAY_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const secret = process.env.INTERNAL_API_SECRET?.trim();
+    if (!secret) {
+      this.logger.warn(
+        'INTERNAL_API_SECRET not set — skipping official credentials issuance on approval',
+      );
+      return;
+    }
+    try {
+      await axios.post(
+        `${gatewayUrl}/auth/internal/identity-approved`,
+        { cinNumber },
+        {
+          headers: { 'x-internal-secret': secret },
+          timeout: 15000,
+        },
+      );
+    } catch (err) {
+      this.logger.error(
+        `Failed to notify API gateway of approval for CIN ${cinNumber}: ${(err as Error).message}`,
+      );
+    }
+  }
+
+  private async mergeContactOnExisting(
+    existing: IdentityDocument,
+    contact: { email?: string; phone?: string },
+  ): Promise<IdentityDocument> {
+    let dirty = false;
+    if (contact.email) {
+      const normalized = this.normalizeEmail(contact.email);
+      if (existing.email !== normalized) {
+        existing.email = normalized;
+        dirty = true;
+      }
+    }
+    if (contact.phone?.trim() && existing.phone !== contact.phone.trim()) {
+      existing.phone = contact.phone.trim();
+      dirty = true;
+    }
+    if (dirty) {
+      return existing.save();
+    }
+    return existing;
+  }
+
+  async updateContact(id: string, dto: UpdateContactDto): Promise<IdentityDocument> {
+    const identity = await this.findOne(id);
+    return this.mergeContactOnExisting(identity, {
+      email: dto.email,
+      phone: dto.phone,
+    });
   }
 
   async findByCinNumber(cinNumber: string): Promise<IdentityDocument | null> {
@@ -96,12 +167,19 @@ export class IdentitiesService {
     status?: IdentityStatus;
     email?: string;
     cinNumber?: string;
+    deletionPending?: boolean;
     limit?: number;
     skip?: number;
   }): Promise<IdentityDocument[]> {
     const q: Record<string, unknown> = {};
     if (filters?.status) q.status = filters.status;
-    if (filters?.email) q.email = String(filters.email).toLowerCase();
+    if (filters?.deletionPending) {
+      q['deletionRequest.status'] = 'PENDING';
+    }
+    if (filters?.email) {
+      const email = String(filters.email).toLowerCase().trim();
+      q.email = { $regex: email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    }
     if (filters?.cinNumber) q.cinNumber = String(filters.cinNumber);
     const limit = Math.min(200, Math.max(1, Number(filters?.limit ?? 50)));
     const skip = Math.max(0, Number(filters?.skip ?? 0));
@@ -269,6 +347,12 @@ export class IdentitiesService {
           previousStatus,
           reason: updateStatusDto.reason,
         });
+        if (
+          updateStatusDto.status === IdentityStatus.AUTO_APPROVED ||
+          updateStatusDto.status === IdentityStatus.APPROVED_AFTER_REVIEW
+        ) {
+          await this.notifyGatewayIdentityApproved(updatedIdentity.cinNumber);
+        }
       } else if (updateStatusDto.status === IdentityStatus.MANUAL_REVIEW) {
         void this.mailService.sendManualReviewEmail({
           to: updatedIdentity.email,
@@ -514,5 +598,138 @@ export class IdentitiesService {
       path: `/identities/${id}`,
       details: { identityId: id },
     });
+  }
+
+  async requestDeletion(
+    id: string,
+    reason: string,
+    message: string | undefined,
+    actorId?: string,
+  ): Promise<IdentityDocument> {
+    const identity = await this.identityModel.findById(id).exec();
+    if (!identity) {
+      throw new NotFoundException(`Identity with ID ${id} not found`);
+    }
+    if (identity.deletionRequest?.status === 'PENDING') {
+      throw new ConflictException('A deletion request is already pending for this account.');
+    }
+
+    identity.deletionRequest = {
+      reason,
+      message: message?.trim() || undefined,
+      requestedAt: new Date(),
+      status: 'PENDING',
+    };
+    const updated = await identity.save();
+
+    await this.auditLogService.log({
+      action: 'ACCOUNT_DELETION_REQUESTED',
+      actorId: actorId || null,
+      path: `/identities/${id}/deletion-request`,
+      details: {
+        identityId: id,
+        cinNumber: identity.cinNumber,
+        reason,
+        hasMessage: Boolean(message?.trim()),
+      },
+    });
+
+    void this.mailService.sendDeletionRequestEmail({
+      to: updated.email,
+      cinNumber: updated.cinNumber,
+      reason,
+      message,
+    });
+
+    return updated;
+  }
+
+  private gatewayBase(): string {
+    return (process.env.API_GATEWAY_URL || 'http://localhost:3000').replace(/\/$/, '');
+  }
+
+  private internalSecret(): string | undefined {
+    return process.env.INTERNAL_API_SECRET?.trim();
+  }
+
+  private async deleteGatewayMobileUser(cinNumber: string): Promise<void> {
+    const secret = this.internalSecret();
+    if (!secret) {
+      this.logger.warn('INTERNAL_API_SECRET not set — gateway user not removed on deletion approval');
+      return;
+    }
+    try {
+      await axios.post(
+        `${this.gatewayBase()}/users/internal/delete-mobile-by-cin`,
+        { cinNumber },
+        { headers: { 'x-internal-secret': secret }, timeout: 15000 },
+      );
+    } catch (err) {
+      this.logger.error(
+        `Failed to delete gateway user for CIN ${cinNumber}: ${(err as Error).message}`,
+      );
+    }
+  }
+
+  async approveDeletionRequest(id: string, actorId?: string): Promise<void> {
+    const identity = await this.identityModel.findById(id).exec();
+    if (!identity) {
+      throw new NotFoundException(`Identity with ID ${id} not found`);
+    }
+    if (identity.deletionRequest?.status !== 'PENDING') {
+      throw new ConflictException('No pending deletion request for this account.');
+    }
+
+    const email = identity.email;
+    const cinNumber = identity.cinNumber;
+    const reason = identity.deletionRequest.reason;
+
+    await this.deleteGatewayMobileUser(cinNumber);
+    await this.deleteById(id);
+
+    void this.mailService.sendDeletionApprovedEmail({
+      to: email,
+      cinNumber,
+      reason,
+    });
+
+    await this.auditLogService.log({
+      action: 'ACCOUNT_DELETION_APPROVED',
+      actorId: actorId || null,
+      path: `/identities/${id}/deletion-request/approve`,
+      details: { identityId: id, cinNumber, reason },
+    });
+  }
+
+  async denyDeletionRequest(id: string, actorId?: string): Promise<IdentityDocument> {
+    const identity = await this.identityModel.findById(id).exec();
+    if (!identity) {
+      throw new NotFoundException(`Identity with ID ${id} not found`);
+    }
+    if (identity.deletionRequest?.status !== 'PENDING') {
+      throw new ConflictException('No pending deletion request for this account.');
+    }
+
+    identity.deletionRequest = {
+      ...identity.deletionRequest,
+      status: 'DENIED',
+      processedAt: new Date(),
+      processedBy: actorId || 'system',
+    };
+    const updated = await identity.save();
+
+    void this.mailService.sendDeletionDeniedEmail({
+      to: updated.email,
+      cinNumber: updated.cinNumber,
+    });
+
+    await this.auditLogService.log({
+      action: 'ACCOUNT_DELETION_DENIED',
+      actorId: actorId || null,
+      path: `/identities/${id}/deletion-request/deny`,
+      details: { identityId: id, cinNumber: updated.cinNumber },
+    });
+
+    return updated;
   }
 }

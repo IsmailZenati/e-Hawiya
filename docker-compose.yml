@@ -40,6 +40,8 @@ services:
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASS: "${SMTP_PASS:-}"
       SMTP_FROM: "${SMTP_FROM:-}"
+      INTERNAL_API_SECRET: "${INTERNAL_API_SECRET:-change-me-internal}"
+      API_GATEWAY_URL: "http://api-gateway:3000"
     depends_on:
       mongodb:
         condition: service_healthy
@@ -76,6 +78,7 @@ services:
       JWT_EXPIRATION: "${JWT_EXPIRATION:-15m}"
       JWT_REFRESH_EXPIRATION: "${JWT_REFRESH_EXPIRATION:-7d}"
       BCRYPT_ROUNDS: "${BCRYPT_ROUNDS:-10}"
+      INTERNAL_API_SECRET: "${INTERNAL_API_SECRET:-change-me-internal}"
     depends_on:
       mongodb:
         condition: service_healthy

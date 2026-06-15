@@ -3,6 +3,7 @@ import { deleteUser, getUsers, updateUserRoles, updateUserStatus, getErrorMessag
 import { Toast } from '../components/Toast';
 import { StatusBadge } from '../components/StatusBadge';
 import { SecondaryButton } from '../components/Buttons';
+import { StaffWorkspaceLink } from '../components/StaffWorkspaceLink';
 import { useAuth } from '../contexts/AuthContext';
 
 interface User {
@@ -87,18 +88,22 @@ export function Users() {
         <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />
       )}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-6">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
-              User Management (Delete enabled)
+              User management
             </h2>
             <p className="mt-1 text-sm text-slate-700">
-              Manage user accounts, roles, and access permissions.
+              Manage staff accounts and roles. Admin accounts cannot be deactivated or deleted here
+              (use MongoDB directly if needed).
             </p>
           </div>
-          <SecondaryButton onClick={loadUsers} disabled={loading}>
-            {loading ? 'Loading...' : 'Refresh'}
-          </SecondaryButton>
+          <div className="flex flex-wrap gap-2">
+            <StaffWorkspaceLink />
+            <SecondaryButton onClick={loadUsers} disabled={loading}>
+              {loading ? 'Loading...' : 'Refresh'}
+            </SecondaryButton>
+          </div>
         </div>
 
         {loading ? (
@@ -125,7 +130,9 @@ export function Users() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {users.map((user) => (
+                {users.map((user) => {
+                  const isAdminAccount = user.roles.includes('admin');
+                  return (
                   <tr key={user.id} className="hover:bg-slate-50">
                     <td className="px-4 py-3 text-slate-900">{user.email}</td>
                     <td className="px-4 py-3">
@@ -155,27 +162,16 @@ export function Users() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
-                        <SecondaryButton
-                          type="button"
-                          onClick={() => handleToggleStatus(user.id, user.isActive)}
-                          className="text-xs"
-                        >
-                          {user.isActive ? 'Deactivate' : 'Activate'}
-                        </SecondaryButton>
-                        {user.roles.includes('admin') ? (
+                        {!isAdminAccount && (
                           <SecondaryButton
                             type="button"
-                            onClick={() =>
-                              handleUpdateRoles(
-                                user.id,
-                                user.roles.filter((r) => r !== 'admin'),
-                              )
-                            }
+                            onClick={() => handleToggleStatus(user.id, user.isActive)}
                             className="text-xs"
                           >
-                            Remove Admin
+                            {user.isActive ? 'Deactivate' : 'Activate'}
                           </SecondaryButton>
-                        ) : (
+                        )}
+                        {!isAdminAccount ? (
                           <SecondaryButton
                             type="button"
                             onClick={() => handleUpdateRoles(user.id, [...user.roles, 'admin'])}
@@ -183,18 +179,25 @@ export function Users() {
                           >
                             Make Admin
                           </SecondaryButton>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-1 text-xs text-slate-500">
+                            Protected admin
+                          </span>
                         )}
-                        <SecondaryButton
-                          type="button"
-                          onClick={() => handleDeleteUser(user)}
-                          className="text-xs border-red-200 text-red-700 hover:bg-red-50"
-                        >
-                          Delete
-                        </SecondaryButton>
+                        {!isAdminAccount && (
+                          <SecondaryButton
+                            type="button"
+                            onClick={() => handleDeleteUser(user)}
+                            className="text-xs border-red-200 text-red-700 hover:bg-red-50"
+                          >
+                            Delete
+                          </SecondaryButton>
+                        )}
                       </div>
                     </td>
                   </tr>
-                ))}
+                );
+                })}
               </tbody>
             </table>
           </div>

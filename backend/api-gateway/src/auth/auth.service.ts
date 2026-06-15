@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -10,10 +10,12 @@ import { OtpService } from '../otp/otp.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { TokenResponseDto } from './dto/token-response.dto';
-import { User, UserRole } from '../users/schemas/user.schema';
+import { User, UserRole, UserDocument } from '../users/schemas/user.schema';
+import { buildAccountDeletionReason } from './account-deletion-reasons';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private googleClient: OAuth2Client | null = null;
 
   constructor(
@@ -28,6 +30,332 @@ export class AuthService {
     if (googleClientId) {
       this.googleClient = new OAuth2Client(googleClientId);
     }
+  }
+
+  private identityBase(): string {
+    return (this.configService.get<string>('IDENTITY_SERVICE_URL', 'http://localhost:3001') || '').replace(
+      /\/$/,
+      '',
+    );
+  }
+
+  private internalSecret(): string | undefined {
+    return this.configService.get<string>('INTERNAL_API_SECRET')?.trim();
+  }
+
+  private generatePin(): string {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  }
+
+  private async hashPin(pin: string): Promise<string> {
+    return bcrypt.hash(pin, Number(this.configService.get('BCRYPT_ROUNDS', 10)));
+  }
+
+  /** Sets hashed PIN and stores last-issued value for admin support (demo). */
+  private async assignOfficialPin(user: UserDocument, pin?: string): Promise<string> {
+    const nextPin = pin ?? this.generatePin();
+    (user as any).pinHash = await this.hashPin(nextPin);
+    (user as any).officialPinLastIssued = nextPin;
+    await user.save();
+    return nextPin;
+  }
+
+  private async ensureDigitalIdentifier(user: UserDocument): Promise<string> {
+    let digitalIdentifier = (user as any).digitalIdentifier as string | undefined;
+    if (!digitalIdentifier) {
+      digitalIdentifier = await this.generateUniqueDigitalIdentifier();
+      (user as any).digitalIdentifier = digitalIdentifier;
+      await user.save();
+    }
+    return digitalIdentifier;
+  }
+
+  private async getApplicantEmailForUser(user: UserDocument): Promise<string | null> {
+    const cin = String((user as any).cinNumber ?? '').trim();
+    if (!cin) return null;
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.identityBase()}/identities/by-cin/${encodeURIComponent(cin)}`, {
+          timeout: 7000,
+        }),
+      );
+      const email = response.data?.identity?.email as string | undefined;
+      return email?.trim().toLowerCase() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async sendOfficialCredentialsEmail(params: {
+    to: string;
+    cinNumber: string;
+    digitalIdentifier: string;
+    pin?: string;
+    variant: 'approval' | 'pin_reset';
+  }): Promise<void> {
+    const secret = this.internalSecret();
+    if (!secret) {
+      this.logger.warn('INTERNAL_API_SECRET not set — skipping official credentials email');
+      return;
+    }
+    try {
+      await firstValueFrom(
+        this.httpService.post(
+          `${this.identityBase()}/notifications/official-credentials`,
+          params,
+          {
+            headers: { 'x-internal-secret': secret },
+            timeout: 15000,
+          },
+        ),
+      );
+    } catch (err) {
+      this.logger.error(`Failed to send official credentials email: ${(err as Error).message}`);
+    }
+  }
+
+  private async getIdentityByCin(cinNumber: string): Promise<Record<string, unknown> | null> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get(
+          `${this.identityBase()}/identities/by-cin/${encodeURIComponent(cinNumber)}`,
+          { timeout: 7000 },
+        ),
+      );
+      if (!response.data?.exists) return null;
+      return response.data.identity as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  }
+
+  private verificationBlockedStatuses(): string[] {
+    return ['AUTO_APPROVED', 'APPROVED_AFTER_REVIEW', 'MANUAL_REVIEW'];
+  }
+
+  async getAccountSummary(userId: string) {
+    const profile = await this.getProfile(userId);
+    const cin = profile.cinNumber?.trim();
+    if (!cin) {
+      return {
+        ...profile,
+        hasIdentity: false,
+        blocksVerification: false,
+        identityStatus: null,
+        identityId: null,
+        deletionRequestPending: false,
+      };
+    }
+
+    const identity = await this.getIdentityByCin(cin);
+    if (!identity) {
+      return {
+        ...profile,
+        hasIdentity: false,
+        blocksVerification: false,
+        identityStatus: null,
+        identityId: null,
+        deletionRequestPending: false,
+      };
+    }
+
+    const status = String(identity.status ?? '');
+    const deletionRequest = identity.deletionRequest as
+      | { status?: string }
+      | undefined;
+
+    return {
+      ...profile,
+      hasIdentity: true,
+      identityId: String(identity.id ?? identity._id ?? ''),
+      identityStatus: status,
+      blocksVerification: this.verificationBlockedStatuses().includes(status.toUpperCase()),
+      deletionRequestPending: deletionRequest?.status === 'PENDING',
+      identity: {
+        firstName: identity.firstName,
+        lastName: identity.lastName,
+        dob: identity.dob,
+        cinNumber: identity.cinNumber,
+        email: identity.email,
+        decision: identity.decision,
+      },
+    };
+  }
+
+  async requestAccountDeletion(
+    userId: string,
+    reasonPreset: string,
+    message?: string,
+  ): Promise<{ success: boolean; message: string }> {
+    const user = await this.usersService.findById(userId);
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+    const cin = String((user as any).cinNumber ?? '').trim();
+    if (!cin) {
+      throw new BadRequestException('No identity application linked to this account.');
+    }
+
+    let reason: string;
+    try {
+      reason = buildAccountDeletionReason(reasonPreset, message);
+    } catch {
+      throw new BadRequestException('Invalid deletion reason. Select a reason and add details if required.');
+    }
+
+    const identity = await this.getIdentityByCin(cin);
+    if (!identity) {
+      throw new BadRequestException('No identity application found for this account.');
+    }
+
+    const identityId = String(identity.id ?? identity._id ?? '');
+    const secret = this.internalSecret();
+    if (!secret) {
+      throw new BadRequestException('Deletion requests are not configured on this server.');
+    }
+
+    await firstValueFrom(
+      this.httpService.post(
+        `${this.identityBase()}/notifications/deletion-request`,
+        {
+          identityId,
+          reason,
+          message: message?.trim() || undefined,
+          actorId: userId,
+        },
+        {
+          headers: { 'x-internal-secret': secret },
+          timeout: 15000,
+        },
+      ),
+    );
+
+    return {
+      success: true,
+      message:
+        'Your deletion request has been submitted. You will receive a confirmation email shortly.',
+    };
+  }
+
+  async getProfile(userId: string) {
+    const user = await this.usersService.findById(userId);
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('User not found or inactive');
+    }
+    const applicantEmail = await this.getApplicantEmailForUser(user);
+    return {
+      id: user.id,
+      email: user.email,
+      roles: user.roles,
+      cinNumber: (user as any).cinNumber ?? null,
+      digitalIdentifier: (user as any).digitalIdentifier ?? null,
+      hasOfficialPin: Boolean((user as any).pinHash),
+      applicantEmail,
+    };
+  }
+
+  async handleIdentityApproved(cinNumber: string): Promise<{ issuedPin: boolean }> {
+    const cin = cinNumber.trim();
+    const user = await this.usersService.findByCinNumber(cin);
+    if (!user) {
+      this.logger.warn(`Approval hook: no gateway user for CIN ${cin}`);
+      return { issuedPin: false };
+    }
+
+    const digitalIdentifier = await this.ensureDigitalIdentifier(user);
+    const applicantEmail = await this.getApplicantEmailForUser(user);
+    let pin: string | undefined;
+    let issuedPin = false;
+
+    if (!(user as any).pinHash) {
+      pin = await this.assignOfficialPin(user);
+      issuedPin = true;
+    }
+
+    if (applicantEmail) {
+      await this.sendOfficialCredentialsEmail({
+        to: applicantEmail,
+        cinNumber: cin,
+        digitalIdentifier,
+        pin,
+        variant: 'approval',
+      });
+    }
+
+    return { issuedPin };
+  }
+
+  async forgotOfficialPin(email: string): Promise<{ success: boolean; message: string }> {
+    const normalized = email.trim().toLowerCase();
+    const genericMessage =
+      'If an approved account is linked to this email, you will receive your Digital Identifier and a new official PIN shortly.';
+
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get(`${this.identityBase()}/identities/approved-by-email`, {
+          params: { email: normalized },
+          timeout: 7000,
+        }),
+      );
+      if (!response.data?.exists) {
+        return { success: true, message: genericMessage };
+      }
+
+      const cinNumber = String(response.data.identity?.cinNumber ?? '').trim();
+      const user = cinNumber ? await this.usersService.findByCinNumber(cinNumber) : null;
+      if (!user) {
+        return { success: true, message: genericMessage };
+      }
+
+      const digitalIdentifier = await this.ensureDigitalIdentifier(user);
+      const pin = await this.assignOfficialPin(user);
+
+      await this.sendOfficialCredentialsEmail({
+        to: normalized,
+        cinNumber,
+        digitalIdentifier,
+        pin,
+        variant: 'pin_reset',
+      });
+    } catch (err) {
+      this.logger.error(`Forgot PIN flow failed: ${(err as Error).message}`);
+    }
+
+    return { success: true, message: genericMessage };
+  }
+
+  async requestPinChangeOtp(userId: string): Promise<{ success: boolean; message: string; expiresIn?: number }> {
+    const user = await this.usersService.findById(userId);
+    if (!user || !(user as any).pinHash) {
+      throw new BadRequestException('Official PIN is not set for this account.');
+    }
+    const applicantEmail = await this.getApplicantEmailForUser(user);
+    if (!applicantEmail) {
+      throw new BadRequestException('No applicant email found for this account.');
+    }
+    return this.otpService.sendEmailOtp(applicantEmail, 'pin_change');
+  }
+
+  async changeOfficialPin(userId: string, code: string, newPin: string): Promise<{ success: boolean; message: string }> {
+    const user = await this.usersService.findById(userId);
+    if (!user || !(user as any).pinHash) {
+      throw new BadRequestException('Official PIN is not set for this account.');
+    }
+    const applicantEmail = await this.getApplicantEmailForUser(user);
+    if (!applicantEmail) {
+      throw new BadRequestException('No applicant email found for this account.');
+    }
+
+    const verified = await this.otpService.verifyEmailOtp(applicantEmail, code, 'pin_change');
+    if (!verified.success) {
+      throw new UnauthorizedException(verified.message);
+    }
+
+    (user as any).pinHash = await this.hashPin(newPin.trim());
+    (user as any).officialPinLastIssued = newPin.trim();
+    await user.save();
+
+    return { success: true, message: 'Your official PIN has been updated.' };
   }
 
   private async generateUniqueDigitalIdentifier(): Promise<string> {
@@ -104,21 +432,24 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
-    const digitalIdentifier = (user as any).digitalIdentifier as string | undefined;
-    if (!digitalIdentifier) {
-      throw new BadRequestException('Digital identifier not assigned yet');
-    }
+    const digitalIdentifier = await this.ensureDigitalIdentifier(user);
     if ((user as any).pinHash) {
       throw new ConflictException('PIN already issued');
     }
 
-    const pin = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digits
-    const pinHash = await bcrypt.hash(
-      pin,
-      Number(this.configService.get('BCRYPT_ROUNDS', 10)),
-    );
-    (user as any).pinHash = pinHash;
-    await user.save();
+    const pin = await this.assignOfficialPin(user);
+
+    const cin = String((user as any).cinNumber ?? '').trim();
+    const applicantEmail = await this.getApplicantEmailForUser(user);
+    if (applicantEmail && cin) {
+      await this.sendOfficialCredentialsEmail({
+        to: applicantEmail,
+        cinNumber: cin,
+        digitalIdentifier,
+        pin,
+        variant: 'approval',
+      });
+    }
 
     return { digitalIdentifier, pin };
   }

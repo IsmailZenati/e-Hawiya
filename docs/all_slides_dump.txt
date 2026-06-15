@@ -1,0 +1,328 @@
+﻿
+=== SLIDE 1 ===
+  [TextBox 2] E-Hawiya
+  [TextBox 3] Secure Digital Identity Verification Platform
+  [TextBox 6] End-of-Studies Project ┬╖ CNI ┬╖ 2026
+  [TextBox 7] 1
+
+=== SLIDE 2 ===
+  [TextBox 2] Summary
+  [TextBox 9] 1
+  [TextBox 10] Introduction
+  [TextBox 17] 2
+  [TextBox 18] Presentation of the host company
+  [TextBox 25] 3
+  [TextBox 26] General context of the project
+  [TextBox 33] 4
+  [TextBox 34] Preliminary phase / initial study
+  [TextBox 41] 5
+  [TextBox 42] Problem statement
+  [TextBox 49] 1
+  [TextBox 56] 6
+  [TextBox 57] Analysis of the existing system
+  [TextBox 64] 7
+  [TextBox 65] Critique of the existing system
+  [TextBox 72] 8
+  [TextBox 73] Proposed solution
+  [TextBox 80] 10
+  [TextBox 81] Architecture and technologies
+  [TextBox 88] 11
+  [TextBox 89] Requirements analysis
+  [TextBox 96] 12
+  [TextBox 97] Functional requirements
+  [TextBox 104] 13
+  [TextBox 105] Non-functional requirements
+  [TextBox 112] 14
+  [TextBox 113] Design
+  [TextBox 120] 15
+  [TextBox 121] Main diagrams
+  [TextBox 128] 16
+  [TextBox 129] Demonstration
+  [TextBox 136] 17
+  [TextBox 137] Current progress status
+  [TextBox 144] 9
+  [TextBox 145] Methodology
+  [TextBox 152] 18
+  [TextBox 153] Conclusion
+  [TextBox 154] 1
+  [TextBox 155] 2
+
+=== SLIDE 3 ===
+  [TextBox 6] Host Organization: CNI
+  [TextBox 7] Centre National de l'Informatique
+  [TextBox 8] Central IT authority for Tunisia's public sector
+  [TextBox 13] Infrastructure & Hosting
+  [TextBox 14] Data centers & government platform hosting
+  [TextBox 19] Cybersecurity
+  [TextBox 20] Cybersecurity for state systems
+  [TextBox 25] E-Government
+  [TextBox 26] E-government digital public services
+  [TextBox 27] 2
+  [TextBox 28] 3
+
+=== SLIDE 4 ===
+  [TextBox 2] Why Digital Identity Verification Matters
+  [TextBox 4] Rising Fraud Risk
+  [TextBox 5] Growing fraud & forged documents
+  [TextBox 7] Remote Onboarding Demand
+  [TextBox 8] Need for fully remote onboarding
+  [TextBox 10] Trust & Compliance
+  [TextBox 11] Auditable, compliant identity processes
+  [TextBox 14] 3
+  [TextBox 15] 4
+
+=== SLIDE 5 ===
+  [TextBox 2] Preliminary Study
+  [TextBox 3] Feasibility study before design: workflow, legal constraints, AI evaluation
+  [TextBox 16] 1
+  [TextBox 17] Workflow Analysis
+  [TextBox 18] Mapped manual verification bottlenecks
+  [TextBox 29] 2
+  [TextBox 30] Legal & Security Constraints
+  [TextBox 31] Data protection & national ID standards
+  [TextBox 42] 3
+  [TextBox 43] OCR Feasibility
+  [TextBox 44] OCR accuracy on Tunisian ID formats
+  [TextBox 55] 4
+  [TextBox 56] Biometric AI
+  [TextBox 57] Face match & liveness benchmarks
+  [TextBox 58] 4
+  [TextBox 59] 5
+
+=== SLIDE 6 ===
+  [TextBox 4] The Core Challenge
+  [TextBox 5] Secure, accurate, scalable identity verification ΓÇö deployable in practice?
+  [TextBox 6] Problem Statement
+  [TextBox 8] Security Without Compromise
+  [TextBox 9] Resist fraud, deepfakes & impersonation
+  [TextBox 12] Accuracy at Scale
+  [TextBox 13] High precision across real conditions
+  [TextBox 16] Operational Feasibility
+  [TextBox 17] Integrable without excessive cost
+  [TextBox 18] 5
+  [TextBox 19] 6
+
+=== SLIDE 7 ===
+  [TextBox 2] Existing System Analysis
+  [TextBox 3] Manual, fragmented workflow ΓÇö slow and hard to audit
+  [TextBox 6] Decide & File
+  [TextBox 7] ThirdΓÇæParty Check
+  [TextBox 8] Agent Review
+  [TextBox 9] Submit Docs
+  [TextBox 10] Delays ┬╖ inconsistency ┬╖ poor scalability
+  [TextBox 11] 6
+  [TextBox 12] 7
+
+=== SLIDE 8 ===
+  [TextBox 2] Critique of the Existing System
+  [TextBox 6] Manual Dependency
+  [TextBox 7] Heavy manual dependency
+  [TextBox 11] Slow Processing Times
+  [TextBox 12] Processing takes hours to days
+  [TextBox 16] Inconsistent Outcomes
+  [TextBox 17] Inconsistent outcomes
+  [TextBox 21] Weak Traceability
+  [TextBox 22] Weak traceability
+  [TextBox 26] Limited Scalability
+  [TextBox 27] Limited scalability
+  [TextBox 28] 7
+  [TextBox 29] 8
+
+=== SLIDE 9 ===
+  [TextBox 2] Proposed Solution: E-Hawiya
+  [TextBox 4] AUTOMATED ┬╖ AUDITABLE ┬╖ SCALABLE
+  [TextBox 5] AI-assisted verification platform ΓÇö unified |  |  automated pipeline
+  [TextBox 10] OCR Engine
+  [TextBox 11] OCR ΓÇö extract & validate ID data
+  [TextBox 16] Face Comparison
+  [TextBox 17] Face ΓÇö document vs selfie
+  [TextBox 22] Liveness Detection
+  [TextBox 23] Liveness ΓÇö anti-spoof video
+  [TextBox 28] Decision Engine
+  [TextBox 29] Decision engine ΓÇö weighted score
+  [TextBox 32] 8
+  [TextBox 33] 9
+
+=== SLIDE 10 ===
+  [TextBox 2] Development Methodology
+  [TextBox 3] Iterative & incremental approach (Agile-inspired) ΓÇö validate early, reduce risk
+  [TextBox 9] Analysis
+  [TextBox 10] Analyse ΓÇö needs, stakeholders, legal review
+  [TextBox 16] Design
+  [TextBox 17] Design ΓÇö architecture, APIs, UX
+  [TextBox 23] Implementation
+  [TextBox 24] Build ΓÇö microservices + Docker CI
+  [TextBox 30] Integration & Testing
+  [TextBox 31] Test ΓÇö integration & security checks
+  [TextBox 37] Review & Improvement
+  [TextBox 38] Review ΓÇö refine each cycle
+  [TextBox 39] 9
+  [TextBox 40] 10
+
+=== SLIDE 11 ===
+  [TextBox 2] Architecture & Technologies
+  [TextBox 5] Client
+  [TextBox 6] React SPA (citizen & staff)
+  [TextBox 7] Gateway & domain
+  [TextBox 8] NestJS API Gateway ┬╖ Identity Service
+  [TextBox 9] AI microservices
+  [TextBox 10] OCR ┬╖ Face (ArcFace) ┬╖ Liveness ┬╖ Decision
+  [TextBox 12] Frontend
+  [TextBox 13] React ┬╖ TypeScript ┬╖ Vite
+  [TextBox 15] API Gateway
+  [TextBox 16] NestJS ΓÇö JWT, RBAC, AI proxy
+  [TextBox 18] Identity Service
+  [TextBox 19] Dossiers, artifacts, audit, face-match orchestration
+  [TextBox 21] AI Services (FastAPI)
+  [TextBox 22] OCR :8003 ┬╖ Face :8004 ┬╖ Liveness :8005 ┬╖ Decision :8000
+  [TextBox 24] Data & deployment
+  [TextBox 25] MongoDB ┬╖ artifact storage ┬╖ |  audit logs ┬╖ Docker
+  [TextBox 26] 10
+  [TextBox 27] Runtime microservices ┬╖ mono-repo ┬╖ Docker Compose
+  [TextBox 28] Development tools |  | Git ┬╖ Docker ┬╖ Cursor IDE ┬╖ |  |  Visual studio
+  [TextBox 29] 11
+
+=== SLIDE 12 ===
+  [TextBox 2] Requirements Analysis
+  [TextBox 3] Three dimensions: business, technical, security
+  [TextBox 6] Business
+  [TextBox 7] Faster verification for CNI
+  [TextBox 10] Technical
+  [TextBox 11] Modular microservices
+  [TextBox 14] Security
+  [TextBox 15] Secure & fully traceable
+  [TextBox 18] 11
+  [TextBox 19] 12
+
+=== SLIDE 13 ===
+  [TextBox 2] Functional Requirements
+  [TextBox 3] Capabilities the system must provide
+  [TextBox 4] Onboarding
+  [TextBox 5] Create request ┬╖ verify phone (OTP)
+  [TextBox 6] Capture
+  [TextBox 7] Upload ID document, selfie & liveness video
+  [TextBox 8] OCR
+  [TextBox 9] Extract & validate identity fields
+  [TextBox 10] Biometrics
+  [TextBox 11] Face match (ID vs selfie) + liveness check
+  [TextBox 12] Decision
+  [TextBox 13] Weighted score ΓåÆ auto-approve / review / reject
+  [TextBox 14] Operator review
+  [TextBox 15] Staff reviews cases & updates status
+  [TextBox 16] 12
+  [TextBox 17] 13
+
+=== SLIDE 14 ===
+  [TextBox 2] Non-Functional Requirements
+  [TextBox 3] How well the system must perform (quality attributes)
+  [TextBox 13] 1
+  [TextBox 14] Security & privacy
+  [TextBox 15] JWT ┬╖ RBAC ┬╖ bcrypt ┬╖ secure artifact storage
+  [TextBox 25] 2
+  [TextBox 26] Performance
+  [TextBox 27] Gateway < 2 s ┬╖ AI pipeline < 10 s (targets)
+  [TextBox 37] 3
+  [TextBox 38] Scalability & reliability
+  [TextBox 39] Docker microservices ┬╖ graceful AI fallback
+  [TextBox 49] 4
+  [TextBox 50] Traceability
+  [TextBox 51] Audit log for every verification action
+  [TextBox 61] 5
+  [TextBox 62] Maintainability
+  [TextBox 63] Mono-repo ┬╖ separated NestJS / FastAPI services
+  [TextBox 66] 13
+  [TextBox 67] 14
+
+=== SLIDE 15 ===
+  [TextBox 6] PHASE 2
+  [TextBox 7] Design
+  [TextBox 8] From requirements to implementable architecture
+  [TextBox 11] Domain Modeling
+  [TextBox 12] Domain model ΓÇö Identity, artifacts, scores
+  [TextBox 15] Service Interactions
+  [TextBox 16] REST APIs between services
+  [TextBox 19] Verification Workflow
+  [TextBox 20] Verification workflow to final status
+  [TextBox 23] Separation of Concerns
+  [TextBox 24] UI / gateway / domain / AI separation
+  [TextBox 25] 14
+  [TextBox 26] 15
+
+=== SLIDE 16 ===
+  [TextBox 2] Main Diagrams
+  [TextBox 3] Structure, behaviour & deployment views
+  [TextBox 6] Class / Domain Diagram
+  [TextBox 7] Domain entities & links
+  [TextBox 10] Sequence Diagram
+  [TextBox 11] Service interaction flow
+  [TextBox 14] Use Case Diagram
+  [TextBox 15] Actors vs platform features
+  [TextBox 18] Deployment / Container Diagram
+  [TextBox 19] Docker containers & ports
+  [TextBox 20] 15
+  [TextBox 21] 16
+
+=== SLIDE 17 ===
+  [TextBox 2] Class Diagram
+  [TextBox 3] Core entities: Identity, artifacts, scores, audit
+  [TextBox 6] 17
+
+=== SLIDE 18 ===
+  [TextBox 2] Sequence Diagram
+  [TextBox 5] Flow: upload ΓåÆ OCR ΓåÆ face ΓåÆ liveness ΓåÆ decision
+  [TextBox 6] 18
+
+=== SLIDE 19 ===
+  [TextBox 4] It clarifies what each actor can do, from initiating verification to  | reviewing outcomes and managing audit ΓÇª
+  [TextBox 5] Use Case Diagram
+  [TextBox 6] Citizen ┬╖ Operator ┬╖ Admin ┬╖ Auditor
+  [TextBox 7] 19
+
+=== SLIDE 20 ===
+  [TextBox 4] Deployment / Container Diagram
+  [TextBox 5] Frontend :8080 ┬╖ Gateway :3000 ┬╖ AI :8000ΓÇô8005
+  [TextBox 6] 20
+
+=== SLIDE 21 ===
+  [TextBox 10] 1
+  [TextBox 19] 2
+  [TextBox 28] 3
+  [TextBox 37] 4
+  [TextBox 46] 5
+  [TextBox 47] Demonstration (Video)
+  [TextBox 48] Live walkthrough of the full journey
+  [TextBox 49] Authentication
+  [TextBox 50] Login & identity creation
+  [TextBox 51] Identity Creation
+  [TextBox 52] Document capture & OCR
+  [TextBox 53] Artifact Upload
+  [TextBox 54] Selfie + liveness video
+  [TextBox 55] Automated Analysis
+  [TextBox 56] Automatic AI analysis
+  [TextBox 57] Decision & Audit
+  [TextBox 58] Decision + operator / audit view
+  [TextBox 59] 16
+  [TextBox 60] 21
+
+=== SLIDE 22 ===
+  [TextBox 6] 22
+
+=== SLIDE 23 ===
+  [TextBox 6] 23
+
+=== SLIDE 24 ===
+  [TextBox 4] CONCLUSION
+  [TextBox 5] Current Progress & Conclusion
+  [TextBox 8] Where We Stand
+  [TextBox 9] Core architecture & full verification flow delivered
+  [TextBox 10] Platform Value
+  [TextBox 16] Faster Verification
+  [TextBox 17] Faster processing
+  [TextBox 23] Better Consistency
+  [TextBox 24] Consistent AI-driven decisions
+  [TextBox 30] Stronger Traceability
+  [TextBox 31] Full audit trail
+  [TextBox 37] Improved Fraud Resistance
+  [TextBox 38] Stronger fraud resistance
+  [TextBox 39] 17 & 18
+  [TextBox 40] 24

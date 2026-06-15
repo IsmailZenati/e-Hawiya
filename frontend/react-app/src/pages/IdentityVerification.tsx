@@ -13,8 +13,8 @@ import {
   sendOtp,
   verifyOtp,
   findIdentityByCin,
+  updateIdentityContact,
   followUpRegister,
-  issueOfficialPin,
   deleteIdentity,
   updateIdentityProgress,
   updateIdentityOcr,
@@ -96,12 +96,21 @@ function isPlaceholderOcr(ocr: Record<string, unknown> | null): boolean {
 type VerificationState = {
   step: number;
   cinNumber: string;
+  email: string;
   mobileOperator: string;
   phoneLocal: string;
   identityId: string | null;
   mobileIdStartDate: string | null;
   /* Do NOT persist ocrResult: step 3 (CIN/OCR) must be done in this session; full name comes only from actual OCR. */
 };
+
+function normalizeApplicantEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function isValidApplicantEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeApplicantEmail(value));
+}
 
 export function IdentityVerification() {
   const navigate = useNavigate();
@@ -251,6 +260,7 @@ export function IdentityVerification() {
       const state: VerificationState = {
         step,
         cinNumber,
+        email: normalizeApplicantEmail(email),
         mobileOperator,
         phoneLocal,
         identityId: id,
@@ -260,7 +270,7 @@ export function IdentityVerification() {
     } catch {
       // ignore
     }
-  }, [step, digitalIdentifier, identityId, cinNumber, mobileOperator, phoneLocal, mobileIdStartDate]);
+  }, [step, digitalIdentifier, identityId, cinNumber, email, mobileOperator, phoneLocal, mobileIdStartDate]);
 
   // Restore verification state when user is logged in: first try localStorage (same browser), then backend (e.g. another browser via follow-up login with CIN+phone).
   const [restoredOnce, setRestoredOnce] = useState(false);
@@ -311,6 +321,10 @@ export function IdentityVerification() {
                 setPhoneLocal(p.slice(-8));
               }
             }
+            const identityEmail = String(res.identity.email ?? '');
+            if (isValidApplicantEmail(identityEmail)) {
+              setEmail(normalizeApplicantEmail(identityEmail));
+            }
           }
         })
         .catch(() => {});
@@ -329,6 +343,9 @@ export function IdentityVerification() {
     let cancelled = false;
     setRestoredOnce(true);
     setCinNumber(state.cinNumber ?? '');
+    if (state.email && isValidApplicantEmail(state.email)) {
+      setEmail(normalizeApplicantEmail(state.email));
+    }
     setMobileOperator((state.mobileOperator as 'Telecom' | 'Ooredoo' | 'Orange') ?? '');
     setPhoneLocal(state.phoneLocal ?? '');
     setPhoneConfirmed(true);
@@ -610,13 +627,9 @@ export function IdentityVerification() {
         });
       }
 
-      let issuedPin: { digitalIdentifier: string; pin: string } | null = null;
+      let credentialsEmailed = false;
       if ((dec as { decision?: string }).decision === 'AUTO_APPROVED') {
-        try {
-          issuedPin = await issueOfficialPin();
-        } catch {
-          // Already issued or not available; ignore
-        }
+        credentialsEmailed = true;
       }
 
       const state = {
@@ -629,7 +642,7 @@ export function IdentityVerification() {
         livenessResult: lastLiv,
         decisionResult: dec,
         digitalIdentifier,
-        officialPin: issuedPin,
+        credentialsEmailed,
       };
       localStorage.setItem(LAST_RUN_KEY, JSON.stringify(state));
       navigate('/results', { state });
@@ -644,7 +657,7 @@ export function IdentityVerification() {
     if (idx === 0) {
       const cinValid = /^\d{8}$/.test(cinNumber);
       const dobValid = Boolean(dob);
-      const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      const emailValid = isValidApplicantEmail(email);
       return Boolean(cinValid && dobValid && emailValid);
     }
     if (idx === 1) {
@@ -716,13 +729,6 @@ export function IdentityVerification() {
           });
           return;
         }
-        if (!userEmail.endsWith('@gmail.com')) {
-          setAlert({
-            type: 'error',
-            msg: 'Only Gmail accounts are allowed. Please use a Gmail address.',
-          });
-          return;
-        }
         if (!emailVerified) {
           setAlert({
             type: 'error',
@@ -734,7 +740,7 @@ export function IdentityVerification() {
         window.__googleToken = response.credential;
         setAlert({
           type: 'success',
-          msg: 'Gmail address pre-filled from Google. Continue the verification flow to create your account.',
+          msg: 'Email pre-filled from Google. Continue the verification flow to create your account.',
         });
       } catch (e) {
         console.error('Error processing Google credential', e);
@@ -774,6 +780,11 @@ export function IdentityVerification() {
   const fullPhone = `${phoneLocal || ''}`.trim();
 
   const handleSendOtp = async () => {
+    const normalizedEmail = normalizeApplicantEmail(email);
+    if (!isValidApplicantEmail(normalizedEmail)) {
+      setAlert({ type: 'error', msg: 'Enter a valid email on step 1 before requesting a code.' });
+      return;
+    }
     if (!phoneConfirmed || !fullPhone) {
       setAlert({
         type: 'error',
@@ -783,11 +794,17 @@ export function IdentityVerification() {
     }
     setLoading('sendOtp');
     try {
-      const result = await sendOtp(fullPhone);
+      if (identityId) {
+        await updateIdentityContact(identityId, {
+          email: normalizedEmail,
+          phone: fullPhone || undefined,
+        });
+      }
+      const result = await sendOtp(fullPhone, normalizedEmail, cinNumber);
       if (result.success) {
         setOtpSent(true);
         setOtpExpired(false);
-        setOtpExpiresIn(result.expiresIn ?? 60);
+        setOtpExpiresIn(result.expiresIn ?? 300);
         setAlert({ type: 'success', msg: result.message });
       } else {
         setAlert({ type: 'error', msg: result.message });
@@ -954,11 +971,11 @@ export function IdentityVerification() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="user@gmail.com"
+                placeholder="you@esprit.tn"
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
               <p className="text-xs text-slate-500">
-                Use a Gmail address. You can also use Google to pre-fill it.
+                Any email works (Gmail, @esprit.tn, Outlook, etc.). Google sign-in can pre-fill it.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -987,6 +1004,15 @@ export function IdentityVerification() {
               onClick={async () => {
                 // Avoid re-creating the same identity when user navigates back
                 if (identityId) {
+                  if (isValidApplicantEmail(email)) {
+                    try {
+                      await updateIdentityContact(identityId, {
+                        email: normalizeApplicantEmail(email),
+                      });
+                    } catch {
+                      // non-blocking
+                    }
+                  }
                   goNext();
                   return;
                 }
@@ -995,10 +1021,22 @@ export function IdentityVerification() {
                 setAlert(null);
                 
                 try {
+                  const normalizedEmail = normalizeApplicantEmail(email);
                   // First, check if an identity already exists for this CIN
                   const existingCheck = await findIdentityByCin(cinNumber);
                   if (existingCheck.exists && existingCheck.identity) {
-                    const existingId = existingCheck.identity.id || existingCheck.identity._id;
+                    const existingId = String(
+                      existingCheck.identity.id || existingCheck.identity._id,
+                    );
+                    if (isValidApplicantEmail(normalizedEmail)) {
+                      await updateIdentityContact(existingId, { email: normalizedEmail });
+                      setEmail(normalizedEmail);
+                    } else {
+                      const storedEmail = String(existingCheck.identity.email ?? '');
+                      if (isValidApplicantEmail(storedEmail)) {
+                        setEmail(normalizeApplicantEmail(storedEmail));
+                      }
+                    }
                     setIdentityId(existingId);
                     setIdentity(existingCheck.identity as Record<string, unknown>);
                     setAlert({ type: 'success', msg: 'Found existing identity. Continuing with your verification.' });
@@ -1007,7 +1045,7 @@ export function IdentityVerification() {
                   }
                   
                   // No existing identity found, create a new one
-                  const result = await createIdentity({ dob, cinNumber, email });
+                  const result = await createIdentity({ dob, cinNumber, email: normalizedEmail });
                   const r = result as { _id?: string; id?: string };
                   setIdentityId(r._id ?? r.id ?? null);
                   // Auto CIN registry check (always passes for now)
@@ -1035,7 +1073,7 @@ export function IdentityVerification() {
       {step === 1 && (
         <StepCard
           title="2. Phone verification"
-          subtitle="Verify your mobile phone number with a one-time code (OTP). OTP is mocked (always 123456)."
+          subtitle="Verify your mobile number — we email a one-time code to the address above."
         >
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -1080,15 +1118,26 @@ export function IdentityVerification() {
                     type="button"
                     disabled={!mobileOperator || !phoneLocal || Boolean(phoneError) || loading === 'sendOtp'}
                     onClick={async () => {
+                      const normalizedEmail = normalizeApplicantEmail(email);
+                      if (!isValidApplicantEmail(normalizedEmail)) {
+                        setAlert({ type: 'error', msg: 'Enter a valid email on step 1 first.' });
+                        return;
+                      }
                       setPhoneConfirmed(true);
                       if (!fullPhone) return;
                       setLoading('sendOtp');
                       try {
-                        const result = await sendOtp(fullPhone);
+                        if (identityId) {
+                          await updateIdentityContact(identityId, {
+                            email: normalizedEmail,
+                            phone: fullPhone || undefined,
+                          });
+                        }
+                        const result = await sendOtp(fullPhone, normalizedEmail, cinNumber);
                         if (result.success) {
                           setOtpSent(true);
                           setOtpExpired(false);
-                          setOtpExpiresIn(60);
+                          setOtpExpiresIn(result.expiresIn ?? 300);
                           setAlert({ type: 'success', msg: result.message });
                         } else {
                           setAlert({ type: 'error', msg: result.message });
@@ -1155,7 +1204,7 @@ export function IdentityVerification() {
                 Enter the 6-digit code sent to your phone. Code is valid for 60 seconds.
               </p>
               <p className="text-xs text-slate-600">
-                For demo/testing without SMS, use code <span className="font-mono">123456</span>.
+                Check your email inbox (and spam) for the 6-digit code.
               </p>
               {otpSent && (
                 <p className="text-xs text-slate-600">

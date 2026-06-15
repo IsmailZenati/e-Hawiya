@@ -1,0 +1,527 @@
+﻿FILE: presentation_E-Hawiya.pptx.pptx
+SLIDES: 19
+SIZE: 20.0 x 11.2 in
+
+======================================================================
+SLIDE 1
+  Pictures: 0 | Groups: 3
+----------------------------------------------------------------------
+  [1] E-Hawiya
+
+  [2] Secure Digital Identity Verification Platform
+
+  [3] Final Year Project ┬╖ CNI ┬╖ 2026
+Student: [Name] ┬╖ Supervisors: [Names]
+
+  NOTES:
+  1
+
+======================================================================
+SLIDE 2
+  Pictures: 0 | Groups: 18
+----------------------------------------------------------------------
+  [1] Presentation Outline
+
+  [2] Introduction
+
+  [3] Preliminary Study
+
+  [4] Requirements Analysis
+
+  [5] Design (UML)
+
+  [6] Methodology
+
+  [7] Architecture & Technologies
+
+  [8] Demonstration
+
+  [9] Conclusion & Future Work
+
+  NOTES:
+  2
+
+======================================================================
+SLIDE 3
+  Pictures: 0 | Groups: 7
+----------------------------------------------------------------------
+  [1] INTRODUCTION
+
+  [2] Internship at CNI
+
+  [3] National Computer Center ΓÇö Tunisia's governmental IT authority
+
+  [4] Host Organization
+
+  [5] E-government, hosting infrastructure, cybersecurity
+
+  [6] Objective
+
+  [7] Design a reliable, traceable identity verification platform
+
+  [8] Deliverable
+
+  [9] Operational microservices-based prototype (Docker)
+
+  NOTES:
+  3
+
+======================================================================
+SLIDE 4
+  Pictures: 0 | Groups: 3
+----------------------------------------------------------------------
+  [1] PRELIMINARY STUDY
+
+  [2] Project Context & Objectives
+
+  [3] Document Fraud
+
+  [4] Identity theft, forged documents, impersonation attacks
+
+  [5] Remote Onboarding
+
+  [6] Verification without physical presence ΓÇö fully digital
+
+  [7] Compliance & Traceability
+
+  [8] Auditable, traceable processes for government institutions
+
+  NOTES:
+  4
+
+======================================================================
+SLIDE 5
+  Pictures: 0 | Groups: 10
+----------------------------------------------------------------------
+  [1] PROBLEM STATEMENT
+
+  [2] Core Question
+
+  [3] How can an identity be verified reliably, accurately, and at scale?
+
+  [4] Security
+
+  [5] Resistant to fraud and impersonation
+
+  [6] Accuracy
+
+  [7] Reliable under real-world conditions
+
+  [8] Scalability
+
+  [9] Deployable without excessive cost
+
+  NOTES:
+  5
+
+======================================================================
+SLIDE 6
+  Pictures: 0 | Groups: 4
+----------------------------------------------------------------------
+  [1] PRELIMINARY STUDY
+
+  [2] Existing Process Analysis
+
+  [3] Manual, fragmented, and poorly traceable
+
+  [4] Decision
+
+  [5] Third-Party Check
+
+  [6] Agent Review
+
+  [7] Submission
+
+  [8] Long processing times
+
+  [9] Hours to days per request
+
+  [10] Inconsistent results
+
+  [11] Dependent on reviewer
+
+  [12] Limited scalability
+
+  [13] Manual bottleneck
+
+  [14] Poor traceability
+
+  [15] Insufficient audit logs
+
+  NOTES:
+  6
+
+======================================================================
+SLIDE 7
+  Pictures: 0 | Groups: 12
+----------------------------------------------------------------------
+  [1] PROPOSED SOLUTION
+
+  [2] E-Hawiya Platform
+
+  [3] AUTOMATED ┬╖ AUDITABLE ┬╖ SCALABLE
+
+  [4] OCR
+
+  [5] Identity data extraction & validation
+
+  [6] Face Match
+
+  [7] Document photo vs. selfie comparison
+
+  [8] Liveness  Detection
+
+  [9] Anti-spoof video verification
+
+  [10] Decision Engine
+
+  [11] Weighted score ΓåÆ approve / review / reject
+
+  NOTES:
+  7
+
+======================================================================
+SLIDE 8
+  Pictures: 0 | Groups: 7
+----------------------------------------------------------------------
+  [1] REQUIREMENTS ANALYSIS
+
+  [2] Three Analysis Dimensions
+
+  [3] Business
+
+  [4] Accelerate and improve verification reliability for CNI
+
+  [5] Technical
+
+  [6] Maintainable microservices architecture
+
+  [7] Security
+
+  [8] Fraud resistance and complete traceability
+
+  NOTES:
+  8
+
+======================================================================
+SLIDE 9
+  Pictures: 0 | Groups: 9
+----------------------------------------------------------------------
+  [1] FUNCTIONAL REQUIREMENTS
+
+  [2] Features Implemented
+
+  [3] Citizen Journey
+
+  [4] Registration, OTP, process resumption
+
+  [5] Capture & Upload
+
+  [6] ID card, passport, selfie, liveness video
+
+  [7] OCR & Validation
+
+  [8] Field extraction and verification
+
+  [9] Biometrics & Liveness
+
+  [10] Face matching and anti-spoofing
+
+  [11] Decision Engine
+
+  [12] OCR 30% + Face 40% + Liveness 30%
+
+  [13] Staff Portal
+
+  [14] Operator review, administration, audit logs
+
+  NOTES:
+  9
+
+======================================================================
+SLIDE 10
+  Pictures: 0 | Groups: 13
+----------------------------------------------------------------------
+  [1] NON-FUNCTIONAL REQUIREMENTS
+
+  [2] Prototype Quality Criteria
+
+  [3] Security
+
+  [4] JWT, RBAC, bcrypt, secure document storage
+
+  [5] Performance
+
+  [6] Targets < 2 s (API), < 10 s (AI pipeline)
+
+  [7] Availability
+
+  [8] Graceful fallback if AI service unavailable
+
+  [9] Scalability
+
+  [10] Independently deployable Docker microservices
+
+  [11] Maintainability
+
+  [12] Monorepo, separate NestJS and FastAPI services
+
+  NOTES:
+  10
+
+======================================================================
+SLIDE 11
+  Pictures: 0 | Groups: 11
+----------------------------------------------------------------------
+  [1] System Actors
+
+  [2] Roles and Responsibilities
+
+  [3] Citizen
+
+  [4] Create application
+Capture documents
+Track status
+
+  [5] Operator
+
+  [6] Review cases
+Approve or reject requests
+
+  [7] Administrator
+
+  [8] Manage staff accounts
+Assign roles and access rights
+
+  [9] Auditor
+
+  [10] Review audit logs
+Monitor compliance records
+
+  NOTES:
+  1
+
+======================================================================
+SLIDE 12
+  Pictures: 1 | Groups: 4
+----------------------------------------------------------------------
+  [1] Use Case Diagram
+
+  [2] Citizen ┬╖ Operator ┬╖ Administrator ┬╖ Auditor
+
+  [3] Actor Interactions
+
+  [4] Citizen ΓÇö Submit application, upload documents, biometric capture
+Operator ΓÇö Review cases, approve or reject, override decisions
+Administrator ΓÇö Manage users, assign roles, configure system
+Auditor ΓÇö Query audit logs, export compliance reports
+
+  [5] Relationships between actors and platform functionalities
+
+  NOTES:
+  2
+
+======================================================================
+SLIDE 13
+  Pictures: 1 | Groups: 2
+----------------------------------------------------------------------
+  [1] Container Diagram
+
+  [2] Domain Model
+
+  [3] Key Entities
+
+  [4] Identity
+
+  [5] Citizen record, case status, biometric references
+
+  [6] Artifacts
+
+  [7] Uploaded documents, OCR results, selfie, liveness video
+
+  [8] Scores
+
+  [9] Face match score, liveness score, final decision
+
+  [10] AuditLog
+
+  [11] Immutable event records, actor, timestamp, action
+
+  NOTES:
+  3
+
+======================================================================
+SLIDE 14
+  Pictures: 1 | Groups: 2
+----------------------------------------------------------------------
+  [1] Sequence Diagram
+
+  [2] End-to-End Technical Workflow
+
+  [3] Upload ΓÇö Citizen submits ID/passport and selfie via React SPA
+OCR ΓÇö FastAPI service extracts document text and fields
+Face Match ΓÇö ArcFace embedding comparison, similarity score
+
+  [4] Liveness ΓÇö Video-based anti-spoofing detection
+Decision ΓÇö Aggregated score ΓåÆ auto-approve, flag, or reject
+
+  NOTES:
+  4
+
+======================================================================
+SLIDE 15
+  Pictures: 0 | Groups: 9
+----------------------------------------------------------------------
+  [1] Methodology
+
+  [2] IterativeΓÇôIncremental Approach (Agile-inspired)
+
+  [3] Analysis
+
+  [4] Requirements, stakeholders, legal framework
+
+  [5] Design
+
+  [6] Architecture, APIs, user journeys
+
+  [7] Implementation
+
+  [8] Microservices, Docker containers
+
+  [9] Testing
+
+  [10] Integration and security testing
+
+  [11] Review
+
+  [12] Continuous improvement each cycle
+
+  [13] Organized into thematic sprints: Authentication ┬╖ OCR ┬╖ Biometrics ┬╖ Staff Portal
+
+  NOTES:
+  5
+
+======================================================================
+SLIDE 16
+  Pictures: 0 | Groups: 5
+----------------------------------------------------------------------
+  [1] Architecture and Technologies
+
+  [2] Microservices ┬╖ Monorepo ┬╖ Docker Compose
+
+  [3] Runtime Layer
+
+  [4] Client ΓÇö React SPA (citizen & staff)
+API Gateway ΓÇö NestJS, JWT, RBAC, AI proxy
+Identity Service ΓÇö Cases, artifacts, audit
+AI Services ΓÇö FastAPI: OCR, Face, Liveness, Decision
+MongoDB ΓÇö Application data and audit logs
+
+  [5] Technology Stack
+
+  [6] Frontend: React, TypeScript, Vite
+Backend: NestJS, FastAPI
+Deployment: Docker Compose
+
+  [7] Development tools only ΓÇö Git, Docker, Cursor IDE (not deployed)
+
+  NOTES:
+  6
+
+======================================================================
+SLIDE 17
+  Pictures: 0 | Groups: 18
+----------------------------------------------------------------------
+  [1] Demonstration
+
+  [2] End-to-End Workflow and Business Value
+
+  [3] Login
+
+  [4] Authentication and case creation
+
+  [5] Documents
+
+  [6] ID/passport capture and OCR extraction
+
+  [7] Biometrics
+
+  [8] Selfie and liveness video capture
+
+  [9] AI Analysis
+
+  [10] Automated OCR, face match, and liveness pipeline
+
+  [11] Decision
+
+  [12] Final score, operator review, and audit trail
+
+  NOTES:
+  7
+
+======================================================================
+SLIDE 18
+  Pictures: 0 | Groups: 3
+----------------------------------------------------------------------
+  [1] Future Enhancements
+
+  [2] Short-Term, Mid-Term, and Target Architecture
+
+  [3] Short Term
+
+  [4] TLS termination and encryption at rest
+Security hardening and penetration testing
+
+  [5] Mid Term
+
+  [6] Kubernetes orchestration for high availability
+Load testing and performance benchmarking
+
+  [7] Integration
+
+  [8] Government API connections
+National identity registry linkage
+
+  [9] Target Architecture
+
+  [10] Load balancer ΓåÆ microservices cluster
+Replicated MongoDB, centralized monitoring
+
+  NOTES:
+  8
+
+======================================================================
+SLIDE 19
+  Pictures: 0 | Groups: 13
+----------------------------------------------------------------------
+  [1] E-HAWIYA ┬╖ CNI ┬╖ 2026
+
+  [2] Conclusion
+
+  [3] Results and Future Outlook
+
+  [4] Delivered prototype ΓÇö complete workflow, integrated AI, staff portal, and auditing
+
+  [5] Time Savings
+
+  [6] Automated verification pipeline
+
+  [7] Consistency
+
+  [8] Objective AI-based scoring
+
+  [9] Traceability
+
+  [10] Complete immutable audit trail
+
+  [11] Security
+
+  [12] Biometric and liveness fraud prevention
+
+  [13] Limitations ΓÇö liveness calibration pending production testing; no large-scale load testing performed
+
+  [14] Thank You ΓÇö Questions?
+
+  NOTES:
+  9
+

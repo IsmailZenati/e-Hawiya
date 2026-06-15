@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { IdentitiesModule } from './identities/identities.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { IdentitiesModule } from './identities/identities.module';
     }),
     // Feature Modules
     IdentitiesModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

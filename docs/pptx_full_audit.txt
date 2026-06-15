@@ -1,0 +1,293 @@
+﻿
+=== SLIDE 1 (4 text shapes) ===
+  d0 [TextBox 2] y=3in x=8in | E-Hawiya
+  d0 [TextBox 3] y=4in x=8in | Secure Digital Identity Verification Platform
+  d0 [TextBox 6] y=6in x=8in | End-of-Studies Project ┬╖ CNI ┬╖ 2026
+  d0 [TextBox 7] y=10in x=18in | 1
+
+=== SLIDE 2 (35 text shapes) ===
+  d0 [TextBox 2] y=0in x=0in | Plan de pr├⌐sentation
+  d1 [TextBox 9] y=2in x=1in | 1
+  d0 [TextBox 10] y=2in x=2in | 1. Introduction
+  d1 [TextBox 17] y=3in x=1in | 2
+  d0 [TextBox 18] y=3in x=2in | 2. ├ëtude pr├⌐liminaire
+  d1 [TextBox 25] y=4in x=1in | 3
+  d0 [TextBox 26] y=4in x=2in | 3. Probl├⌐matique
+  d1 [TextBox 33] y=5in x=1in | 4
+  d0 [TextBox 34] y=5in x=2in | 4. Analyse de l'existant
+  d1 [TextBox 41] y=6in x=1in | 5
+  d0 [TextBox 42] y=6in x=2in | 5. Solution propos├⌐e
+  d1 [TextBox 49] y=2in x=1in | 1
+  d1 [TextBox 56] y=7in x=1in | 6
+  d0 [TextBox 57] y=7in x=2in | 6. Analyse des besoins
+  d1 [TextBox 64] y=8in x=1in | 7
+  d1 [TextBox 72] y=9in x=1in | 8
+  d0 [TextBox 73] y=9in x=2in | 7. Conception
+  d1 [TextBox 80] y=2in x=11in | 10
+  d0 [TextBox 81] y=1in x=12in | Architecture and technologies
+  d1 [TextBox 88] y=3in x=11in | 11
+  d0 [TextBox 89] y=3in x=12in | 8. M├⌐thodologie
+  d1 [TextBox 96] y=4in x=11in | 12
+  d1 [TextBox 104] y=5in x=11in | 13
+  d1 [TextBox 112] y=6in x=11in | 14
+  d0 [TextBox 113] y=6in x=12in | 9. Architecture et technologies
+  d1 [TextBox 120] y=7in x=11in | 15
+  d1 [TextBox 128] y=8in x=11in | 16
+  d0 [TextBox 129] y=8in x=12in | 10. D├⌐monstration
+  d1 [TextBox 136] y=9in x=11in | 17
+  d1 [TextBox 144] y=10in x=1in | 9
+  d1 [TextBox 152] y=10in x=11in | 18
+  d0 [TextBox 153] y=10in x=12in | 11. Conclusion et perspectives
+  d0 [TextBox 154] y=0in x=0in | 1
+  d0 [TextBox 155] y=10in x=18in | 2
+  d0 [TextBox 156] y=1in x=1in | 1. Introduction | 2. ├ëtude pr├⌐liminaire | 3. Probl├⌐matique | 4. Analyse de l'existant | 5. Solution propos├⌐e | 6. Analys
+
+=== SLIDE 3 (11 text shapes) ===
+  d0 [TextBox 6] y=0in x=0in | Introduction
+  d0 [TextBox 7] y=2in x=0in | Projet E-Hawiya ΓÇö v├⌐rification d'identit├⌐ num├⌐rique
+  d0 [TextBox 8] y=2in x=-1in | Contexte CNI ┬╖ enjeux : fraude, onboarding distant, conformit├⌐
+  d0 [TextBox 13] y=3in x=6in | Organisme d'accueil ΓÇö CNI
+  d0 [TextBox 14] y=3in x=6in | Autorit├⌐ IT de l'├ëtat ┬╖ e-gouvernement ┬╖ cybers├⌐curit├⌐
+  d0 [TextBox 19] y=6in x=6in | Objectif du stage
+  d0 [TextBox 20] y=6in x=6in | Concevoir une plateforme de v├⌐rification fiable, tra├ºable et automatis├⌐e
+  d0 [TextBox 25] y=9in x=6in | Livrable
+  d0 [TextBox 26] y=9in x=6in | Prototype op├⌐rationnel en microservices (Docker)
+  d0 [TextBox 27] y=0in x=0in | 2
+  d0 [TextBox 28] y=10in x=18in | 3
+
+=== SLIDE 4 (16 text shapes) ===
+  d0 [TextBox 2] y=0in x=1in | ├ëtude pr├⌐liminaire
+  d0 [TextBox 3] y=1in x=1in | ├ëtude de faisabilit├⌐ avant conception
+  d1 [TextBox 16] y=6in x=4in | 1
+  d0 [TextBox 17] y=4in x=2in | Workflow Analysis
+  d0 [TextBox 18] y=5in x=1in | Mapped manual verification bottlenecks
+  d1 [TextBox 29] y=6in x=7in | 2
+  d0 [TextBox 30] y=8in x=5in | Legal & Security Constraints
+  d0 [TextBox 31] y=8in x=5in | Data protection & national ID standards
+  d1 [TextBox 42] y=6in x=11in | 3
+  d0 [TextBox 43] y=4in x=10in | OCR Feasibility
+  d0 [TextBox 44] y=5in x=8in | OCR accuracy on Tunisian ID formats
+  d1 [TextBox 55] y=6in x=15in | 4
+  d0 [TextBox 56] y=8in x=13in | Biometric AI
+  d0 [TextBox 57] y=8in x=12in | Face match & liveness benchmarks
+  d0 [TextBox 58] y=0in x=0in | 4
+  d0 [TextBox 59] y=10in x=18in | 5
+
+=== SLIDE 5 (4 text shapes) ===
+  d0 [TextBox 4] y=1in x=1in | Probl├⌐matique
+  d0 [TextBox 5] y=4in x=1in | Comment v├⌐rifier une identit├⌐ de fa├ºon fiable, pr├⌐cise et scalable ?
+  d0 [TextBox 18] y=1in x=9in | 5
+  d0 [TextBox 19] y=10in x=18in | 6
+
+=== SLIDE 6 (9 text shapes) ===
+  d0 [TextBox 2] y=0in x=1in | Analyse de l'existant
+  d0 [TextBox 3] y=2in x=1in | Processus manuel, fragment├⌐, lent ΓÇö peu tra├ºable
+  d0 [TextBox 6] y=8in x=2in | Decide & File
+  d0 [TextBox 7] y=6in x=2in | ThirdΓÇæParty Check
+  d0 [TextBox 8] y=4in x=2in | Agent Review
+  d0 [TextBox 9] y=3in x=2in | Submit Docs
+  d0 [TextBox 10] y=9in x=1in | Limites : d├⌐lais ┬╖ incoh├⌐rence ┬╖ faible scalabilit├⌐ ┬╖ audit insuffisant
+  d0 [TextBox 11] y=0in x=0in | 6
+  d0 [TextBox 12] y=10in x=18in | 7
+
+=== SLIDE 7 (13 text shapes) ===
+  d0 [TextBox 2] y=0in x=3in | Solution propos├⌐e ΓÇö E-Hawiya
+  d0 [TextBox 4] y=1in x=5in | AUTOMATED ┬╖ AUDITABLE ┬╖ SCALABLE
+  d0 [TextBox 5] y=4in x=12in | Plateforme modulaire IA : OCR ┬╖ visage ┬╖ vivacit├⌐ ┬╖ d├⌐cision
+  d0 [TextBox 10] y=9in x=3in | OCR Engine
+  d0 [TextBox 11] y=9in x=3in | OCR ΓÇö extract & validate ID data
+  d0 [TextBox 16] y=9in x=6in | Face Comparison
+  d0 [TextBox 17] y=9in x=6in | Face ΓÇö document vs selfie
+  d0 [TextBox 22] y=9in x=10in | Liveness Detection
+  d0 [TextBox 23] y=9in x=10in | Liveness ΓÇö anti-spoof video
+  d0 [TextBox 28] y=9in x=13in | Decision Engine
+  d0 [TextBox 29] y=9in x=13in | Decision engine ΓÇö weighted score
+  d0 [TextBox 32] y=0in x=2in | 8
+  d0 [TextBox 33] y=10in x=19in | 9
+
+=== SLIDE 8 (10 text shapes) ===
+  d0 [TextBox 2] y=1in x=8in | Analyse des besoins
+  d0 [TextBox 3] y=3in x=8in | Trois axes : m├⌐tier ┬╖ technique ┬╖ s├⌐curit├⌐
+  d0 [TextBox 6] y=5in x=8in | M├⌐tier
+  d0 [TextBox 7] y=6in x=8in | Acc├⌐l├⌐rer et fiabiliser la v├⌐rification
+  d0 [TextBox 10] y=5in x=14in | Technique
+  d0 [TextBox 11] y=6in x=14in | Architecture microservices maintenable
+  d0 [TextBox 14] y=8in x=8in | S├⌐curit├⌐
+  d0 [TextBox 15] y=9in x=8in | R├⌐sistance ├á la fraude ┬╖ tra├ºabilit├⌐
+  d0 [TextBox 18] y=1in x=7in | 11
+  d0 [TextBox 19] y=10in x=19in | 12
+
+=== SLIDE 9 (16 text shapes) ===
+  d0 [TextBox 2] y=1in x=1in | Besoins fonctionnels (BF)
+  d0 [TextBox 3] y=2in x=1in | Fonctionnalit├⌐s r├⌐alis├⌐es pendant le stage
+  d0 [TextBox 4] y=3in x=2in | Parcours citoyen
+  d0 [TextBox 5] y=4in x=2in | Inscription ┬╖ OTP ┬╖ progression sauvegard├⌐e
+  d0 [TextBox 6] y=3in x=11in | Capture & upload
+  d0 [TextBox 7] y=4in x=11in | CIN/passeport ┬╖ selfie ┬╖ vid├⌐o vivacit├⌐
+  d0 [TextBox 8] y=5in x=2in | OCR & validation
+  d0 [TextBox 9] y=6in x=2in | Extraction et contr├┤le des champs
+  d0 [TextBox 10] y=5in x=11in | Biom├⌐trie & vivacit├⌐
+  d0 [TextBox 11] y=6in x=11in | Face match + d├⌐tection anti-spoof
+  d0 [TextBox 12] y=7in x=2in | Moteur de d├⌐cision
+  d0 [TextBox 13] y=8in x=2in | Score OCR + face + vivacit├⌐
+  d0 [TextBox 14] y=7in x=11in | Portail staff
+  d0 [TextBox 15] y=8in x=11in | Revue op├⌐rateur ┬╖ admin ┬╖ audit
+  d0 [TextBox 16] y=1in x=0in | 12
+  d0 [TextBox 17] y=10in x=19in | 13
+
+=== SLIDE 10 (19 text shapes) ===
+  d0 [TextBox 2] y=0in x=3in | Besoins non fonctionnels (BNF)
+  d0 [TextBox 3] y=1in x=6in | Crit├¿res de qualit├⌐ du prototype
+  d1 [TextBox 13] y=2in x=3in | 1
+  d0 [TextBox 14] y=1in x=4in | S├⌐curit├⌐
+  d0 [TextBox 15] y=2in x=4in | JWT ┬╖ RBAC ┬╖ bcrypt ┬╖ donn├⌐es prot├⌐g├⌐es
+  d1 [TextBox 25] y=3in x=3in | 2
+  d0 [TextBox 26] y=3in x=4in | Performance
+  d0 [TextBox 27] y=3in x=4in | Objectifs < 2 s (API) ┬╖ < 10 s (IA)
+  d1 [TextBox 37] y=5in x=3in | 3
+  d0 [TextBox 38] y=4in x=4in | Disponibilit├⌐
+  d0 [TextBox 39] y=5in x=4in | Repli gracieux si service IA indisponible
+  d1 [TextBox 49] y=6in x=3in | 4
+  d0 [TextBox 50] y=6in x=4in | Scalabilit├⌐
+  d0 [TextBox 51] y=6in x=4in | Microservices Docker ind├⌐pendants
+  d1 [TextBox 61] y=8in x=3in | 5
+  d0 [TextBox 62] y=8in x=4in | Maintenabilit├⌐
+  d0 [TextBox 63] y=8in x=4in | Mono-repo ┬╖ NestJS / FastAPI s├⌐par├⌐s
+  d0 [TextBox 66] y=0in x=2in | 13
+  d0 [TextBox 67] y=10in x=18in | 14
+
+=== SLIDE 11 (3 text shapes) ===
+  d0 [TextBox 6] y=10in x=18in | 22
+  d0 [TextBox 6] y=1in x=0in | Acteurs du syst├¿me |  | Citoyen | ┬╖ Cr├⌐er une demande ┬╖ capturer documents ┬╖ suivre le parcours |  | Op├⌐rateur | ┬╖ Consu
+  d0 [SlideTitleFix] y=0in x=0in | Acteurs
+
+=== SLIDE 12 (12 text shapes) ===
+  d0 [TextBox 6] y=3in x=9in | Conception
+  d0 [TextBox 8] y=4in x=9in | Mod├⌐lisation et architecture logicielle
+  d0 [TextBox 11] y=8in x=1in | Domain Modeling
+  d0 [TextBox 12] y=8in x=1in | Domain model ΓÇö Identity, artifacts, scores
+  d0 [TextBox 15] y=8in x=10in | Service Interactions
+  d0 [TextBox 16] y=8in x=10in | REST APIs between services
+  d0 [TextBox 19] y=9in x=1in | Verification Workflow
+  d0 [TextBox 20] y=9in x=1in | Verification workflow to final status
+  d0 [TextBox 23] y=9in x=10in | Separation of Concerns
+  d0 [TextBox 24] y=10in x=10in | UI / gateway / domain / AI separation
+  d0 [TextBox 25] y=3in x=9in | 14
+  d0 [TextBox 26] y=10in x=19in | 15
+
+=== SLIDE 13 (12 text shapes) ===
+  d0 [TextBox 2] y=1in x=1in | Diagrammes UML
+  d0 [TextBox 3] y=3in x=1in | Vues structurelle, comportementale et d├⌐ploiement
+  d0 [TextBox 6] y=6in x=1in | Class / Domain Diagram
+  d0 [TextBox 7] y=7in x=1in | Domain entities & links
+  d0 [TextBox 10] y=6in x=5in | Sequence Diagram
+  d0 [TextBox 11] y=7in x=5in | Service interaction flow
+  d0 [TextBox 14] y=6in x=10in | Use Case Diagram
+  d0 [TextBox 15] y=7in x=10in | Actors vs platform features
+  d0 [TextBox 18] y=6in x=14in | Deployment / Container Diagram
+  d0 [TextBox 19] y=7in x=14in | Docker containers & ports
+  d0 [TextBox 20] y=1in x=0in | 15
+  d0 [TextBox 21] y=10in x=18in | 16
+
+=== SLIDE 14 (3 text shapes) ===
+  d0 [TextBox 5] y=0in x=2in | Diagramme de cas d'utilisation
+  d0 [TextBox 6] y=1in x=1in | Citoyen ┬╖ Op├⌐rateur ┬╖ Admin ┬╖ Auditeur
+  d0 [TextBox 7] y=10in x=19in | 19
+
+=== SLIDE 15 (3 text shapes) ===
+  d0 [TextBox 2] y=0in x=2in | Diagramme de classes
+  d0 [TextBox 3] y=3in x=0in | Identity ┬╖ Artifacts ┬╖ Scores ┬╖ AuditLog
+  d0 [TextBox 6] y=10in x=19in | 17
+
+=== SLIDE 16 (3 text shapes) ===
+  d0 [TextBox 2] y=0in x=0in | Diagramme de s├⌐quence
+  d0 [TextBox 5] y=1in x=0in | Parcours : upload ΓåÆ OCR ΓåÆ face ΓåÆ vivacit├⌐ ΓåÆ d├⌐cision
+  d0 [TextBox 6] y=10in x=19in | 18
+
+=== SLIDE 17 (3 text shapes) ===
+  d0 [TextBox 4] y=0in x=0in | Diagramme de d├⌐ploiement
+  d0 [TextBox 5] y=1in x=1in | Conteneurs Docker ┬╖ ports 3000ΓÇô3001 ┬╖ IA 8000ΓÇô8005
+  d0 [TextBox 6] y=10in x=18in | 20
+
+=== SLIDE 18 (14 text shapes) ===
+  d0 [TextBox 2] y=0in x=1in | M├⌐thodologie
+  d0 [TextBox 3] y=2in x=1in | Approche it├⌐rative-incr├⌐mentale (inspir├⌐e Agile)
+  d0 [TextBox 9] y=2in x=2in | Analysis
+  d0 [TextBox 10] y=3in x=2in | Analyse ΓÇö needs, stakeholders, legal review
+  d0 [TextBox 16] y=4in x=3in | Design
+  d0 [TextBox 17] y=4in x=3in | Design ΓÇö architecture, APIs, UX
+  d0 [TextBox 23] y=6in x=3in | Implementation
+  d0 [TextBox 24] y=6in x=3in | Build ΓÇö microservices + Docker CI
+  d0 [TextBox 30] y=7in x=3in | Integration & Testing
+  d0 [TextBox 31] y=8in x=3in | Test ΓÇö integration & security checks
+  d0 [TextBox 37] y=9in x=3in | Review & Improvement
+  d0 [TextBox 38] y=9in x=3in | Review ΓÇö refine each cycle
+  d0 [TextBox 39] y=0in x=1in | 9
+  d0 [TextBox 40] y=10in x=19in | 10
+
+=== SLIDE 19 (21 text shapes) ===
+  d0 [TextBox 2] y=0in x=1in | Architecture et technologies
+  d0 [TextBox 5] y=4in x=8in | Client
+  d0 [TextBox 6] y=4in x=8in | React SPA (citizen & staff)
+  d0 [TextBox 7] y=5in x=1in | Gateway & domain
+  d0 [TextBox 8] y=6in x=1in | NestJS API Gateway ┬╖ Identity Service
+  d0 [TextBox 9] y=6in x=8in | AI microservices
+  d0 [TextBox 10] y=7in x=8in | OCR ┬╖ Face (ArcFace) ┬╖ Liveness ┬╖ Decision
+  d0 [TextBox 12] y=2in x=11in | Frontend
+  d0 [TextBox 13] y=2in x=11in | React ┬╖ TypeScript ┬╖ Vite
+  d0 [TextBox 15] y=2in x=15in | API Gateway
+  d0 [TextBox 16] y=2in x=15in | NestJS ΓÇö JWT, RBAC, AI proxy
+  d0 [TextBox 18] y=5in x=11in | Identity Service
+  d0 [TextBox 19] y=5in x=11in | Dossiers, artifacts, audit, face-match orchestration
+  d0 [TextBox 21] y=5in x=15in | AI Services (FastAPI)
+  d0 [TextBox 22] y=5in x=15in | OCR :8003 ┬╖ Face :8004 ┬╖ Liveness :8005 ┬╖ Decision :8000
+  d0 [TextBox 24] y=8in x=11in | Data & deployment
+  d0 [TextBox 25] y=8in x=11in | MongoDB ┬╖ artifact storage ┬╖ |  audit logs ┬╖ Docker
+  d0 [TextBox 26] y=0in x=0in | 10
+  d0 [TextBox 27] y=1in x=1in | Microservices ┬╖ mono-repo ┬╖ Docker Compose
+  d0 [TextBox 28] y=8in x=15in | Development tools |  | Git ┬╖ Docker ┬╖ Cursor IDE ┬╖ |  |  Visual studio
+  d0 [TextBox 29] y=10in x=19in | 11
+
+=== SLIDE 20 (20 text shapes) ===
+  d1 [TextBox 10] y=3in x=1in | 1
+  d1 [TextBox 19] y=4in x=1in | 2
+  d1 [TextBox 28] y=6in x=1in | 3
+  d1 [TextBox 37] y=7in x=1in | 4
+  d1 [TextBox 46] y=9in x=1in | 5
+  d0 [TextBox 47] y=0in x=1in | D├⌐monstration
+  d0 [TextBox 48] y=1in x=1in | Parcours complet en conditions r├⌐elles
+  d0 [TextBox 49] y=2in x=2in | Authentication
+  d0 [TextBox 50] y=2in x=2in | Login & identity creation
+  d0 [TextBox 51] y=4in x=2in | Identity Creation
+  d0 [TextBox 52] y=4in x=2in | Document capture & OCR
+  d0 [TextBox 53] y=5in x=2in | Artifact Upload
+  d0 [TextBox 54] y=6in x=2in | Selfie + liveness video
+  d0 [TextBox 55] y=7in x=2in | Automated Analysis
+  d0 [TextBox 56] y=7in x=2in | Automatic AI analysis
+  d0 [TextBox 57] y=9in x=2in | Decision & Audit
+  d0 [TextBox 58] y=9in x=2in | Decision + operator / audit view
+  d0 [TextBox 59] y=0in x=0in | 16
+  d0 [TextBox 60] y=10in x=19in | 21
+  d0 [SlideTitleFix] y=0in x=0in | D├⌐monstration
+
+=== SLIDE 21 (3 text shapes) ===
+  d0 [TextBox 6] y=10in x=19in | 23
+  d0 [TextBox 6] y=1in x=0in | Perspectives d'├⌐volution |  | Court terme | ┬╖ Durcissement s├⌐curit├⌐ (TLS, chiffrement au repos) | ┬╖ Ajustement des seuil
+  d0 [SlideTitleFix] y=0in x=0in | Perspectives d'├⌐volution
+
+=== SLIDE 22 (15 text shapes) ===
+  d0 [TextBox 4] y=0in x=1in | Conclusion
+  d0 [TextBox 5] y=1in x=3in | Conclusion et bilan
+  d0 [TextBox 8] y=2in x=1in | Bilan du stage
+  d0 [TextBox 9] y=3in x=1in | Prototype op├⌐rationnel : parcours complet, IA int├⌐gr├⌐e, portail staff
+  d0 [TextBox 10] y=2in x=10in | Valeur pour la CNI
+  d0 [TextBox 16] y=4in x=10in | Gain de temps
+  d0 [TextBox 17] y=4in x=10in | Pipeline automatis├⌐
+  d0 [TextBox 23] y=4in x=15in | Coh├⌐rence
+  d0 [TextBox 24] y=4in x=15in | D├⌐cisions objectives par scores IA
+  d0 [TextBox 30] y=7in x=10in | Tra├ºabilit├⌐
+  d0 [TextBox 31] y=8in x=10in | Audit complet des op├⌐rations
+  d0 [TextBox 37] y=7in x=15in | S├⌐curit├⌐
+  d0 [TextBox 38] y=8in x=15in | Vivacit├⌐ + biom├⌐trie anti-fraude
+  d0 [TextBox 39] y=1in x=0in | 17 & 18
+  d0 [TextBox 40] y=10in x=19in | 24

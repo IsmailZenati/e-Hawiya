@@ -3,6 +3,7 @@ import { listAuditLogs, getErrorMessage } from '../api';
 import { ResultCard } from '../components/ResultCard';
 import { Toast } from '../components/Toast';
 import { SecondaryButton } from '../components/Buttons';
+import { StaffWorkspaceLink } from '../components/StaffWorkspaceLink';
 
 export function AdminSecurity() {
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
@@ -33,6 +34,8 @@ export function AdminSecurity() {
   return (
     <div className="space-y-4">
       {toast && <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />}
+
+      <StaffWorkspaceLink />
 
       <ResultCard title="Administrator - security & settings">
         <p className="text-sm text-slate-700">

@@ -4,6 +4,7 @@ import { listAuditLogs, getErrorMessage } from '../api';
 import { ResultCard } from '../components/ResultCard';
 import { Toast } from '../components/Toast';
 import { SecondaryButton, PrimaryButton } from '../components/Buttons';
+import { StaffWorkspaceLink } from '../components/StaffWorkspaceLink';
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_QUICK_FILTERS,
@@ -125,6 +126,8 @@ export function Audit() {
   return (
     <div className="space-y-4" data-testid="audit-log-v2">
       {toast && <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />}
+
+      <StaffWorkspaceLink />
 
       {/* Analytics */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
